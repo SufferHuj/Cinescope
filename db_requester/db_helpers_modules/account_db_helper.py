@@ -1,56 +1,51 @@
-from typing import List, Optional
+from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from db_models.db_account_transaction_template_model import AccountTransactionTemplate
+
 from .base_db_helper import BaseDBHelper
 
 
 class AccountDBHelper(BaseDBHelper):
-    """ Хелпер для работы с аккаунтами в базе данных """
-    
-    def __init__(self, db_session: Session):
-        """Инициализация хелпера аккаунтов"""
+    """Хелпер для работы со счетами (accounts_transaction_template) в базе данных."""
 
+    def __init__(self, db_session: Session) -> None:
         super().__init__(db_session)
 
-    # ==================== МЕТОДЫ ДЛЯ РАБОТЫ С АККАУНТАМИ ====================
-    
     def create_test_account(self, user_name: str, balance: int) -> AccountTransactionTemplate:
-        """Создает тестовый аккаунт в базе данных"""
-
+        """Создаёт тестовый счёт в базе данных."""
         account = AccountTransactionTemplate(user=user_name, balance=balance)
         self.db_session.add(account)
         self.db_session.commit()
+        self.db_session.refresh(account)
         return account
-    
-    def get_account_by_user(self, user_name: str) -> Optional[AccountTransactionTemplate]:
-        """Получает аккаунт по имени пользователя"""
 
-        return self.db_session.query(AccountTransactionTemplate).filter_by(user=user_name).first()
-    
+    def get_account_by_user(self, user_name: str) -> AccountTransactionTemplate | None:
+        """Получает счёт по имени пользователя."""
+        stmt = select(AccountTransactionTemplate).where(AccountTransactionTemplate.user == user_name)
+        return self.db_session.scalars(stmt).first()
+
     def account_exists_by_user(self, user_name: str) -> bool:
-        """Проверяет существование аккаунта по имени пользователя"""
+        """Проверяет существование счёта по имени пользователя."""
+        return self.get_account_by_user(user_name) is not None
 
-        return self.db_session.query(AccountTransactionTemplate).filter_by(user=user_name).first() is not None
-    
     def update_account_balance(self, user_name: str, new_balance: int) -> bool:
-        """Обновляет баланс аккаунта"""
-
-        account = self.db_session.query(AccountTransactionTemplate).filter_by(user=user_name).first()
-        if account:
-            account.balance = new_balance
-            self.db_session.commit()
-        else:
+        """Обновляет баланс счёта."""
+        account = self.get_account_by_user(user_name)
+        if not account:
             raise ValueError(f"Аккаунт с именем пользователя '{user_name}' не найден")
-    
-    def get_all_accounts(self) -> List[AccountTransactionTemplate]:
-        """Получает все аккаунты из базы данных"""
+        account.balance = new_balance
+        self.db_session.commit()
+        return True
 
-        return self.db_session.query(AccountTransactionTemplate).all()
-    
+    def get_all_accounts(self) -> list[AccountTransactionTemplate]:
+        """Получает все счета из базы данных."""
+        stmt = select(AccountTransactionTemplate)
+        return list(self.db_session.scalars(stmt).all())
+
     def delete_account_by_user(self, user_name: str) -> bool:
-        """Удаляет аккаунт по имени пользователя"""
-        
-        account = self.db_session.query(AccountTransactionTemplate).filter_by(user=user_name).first()
+        """Удаляет счёт по имени пользователя."""
+        account = self.get_account_by_user(user_name)
         if account:
             self.db_session.delete(account)
             self.db_session.commit()

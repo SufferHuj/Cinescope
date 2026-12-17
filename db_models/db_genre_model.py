@@ -1,29 +1,27 @@
-""" Модель жанра для работы с базой данных """
+"""ORM-модель жанра фильма (таблица genres)."""
 
-from sqlalchemy import Column, Integer, String
-from sqlalchemy.orm import declarative_base
-from typing import Dict, Any
+from typing import Any
 
-Base = declarative_base()
+from sqlalchemy import Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from db_models.base import Base
 
 
 class GenreDBModel(Base):
-    """ Модель жанра в БД """
+    """Модель жанра в БД PostgreSQL."""
 
-    __tablename__ = 'genres'
+    __tablename__ = "genres"
 
-    id = Column(Integer, primary_key=True, autoincrement=True)  # serial4 в БД
-    name = Column(String)  # text в БД
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String, unique=True, nullable=False)
 
-    def to_dict(self) -> Dict[str, Any]:
-        """ Преобразование объекта жанра в словарь. Returns: Словарь с данными жанра для сериализации """
-        
+    def to_dict(self) -> dict[str, Any]:
+        """Преобразование объекта жанра в словарь."""
         return {
-            'id': self.id,
-            'name': self.name
+            "id": self.id,
+            "name": self.name,
         }
 
-    def __repr__(self):
-        """ Строковое представление объекта жанра для отладки """
-
-        return f"<Genre(id='{self.id}', name='{self.name}')>"
+    def __repr__(self) -> str:
+        return f"<Genre(id={self.id}, name='{self.name}')>"

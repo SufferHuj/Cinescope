@@ -2,64 +2,44 @@ from utils.data_generator import faker
 
 
 class TestDBGenres:
-    """ Класс тестов для работы с базой данных жанров """
+    """Класс тестов для работы с таблицей жанров (genres) в PostgreSQL."""
 
     def test_genre_crud_operations(self, db_helper):
-        """ Тест базовых CRUD операций с жанрами """
-        
-        # Генерируем тестовые данные жанра
+        """Тест базовых CRUD операций с жанрами."""
         genre_data = {
-            'name': f"Test Genre {faker.word()}"
+            "name": f"Test Genre {faker.word()}_{str(faker.uuid4())[:8]}",
         }
-        
-        # Создание жанра
         created_genre = db_helper.genres.create_test_genre(genre_data)
-        
+
         try:
-            # Проверяем чтение по ID
             retrieved_genre = db_helper.genres.get_genre_by_id(created_genre.id)
             assert retrieved_genre is not None
-            assert retrieved_genre.name == genre_data['name']
-            
-            # Проверяем чтение по названию
+            assert retrieved_genre.name == genre_data["name"]
+
             genre_by_name = db_helper.genres.get_genre_by_name(created_genre.name)
             assert genre_by_name is not None
             assert genre_by_name.id == created_genre.id
-            
-            # Проверяем существование жанра
+
             assert db_helper.genres.genre_exists_by_name(created_genre.name)
 
-            # Тестируем поиск несуществующего жанра по ID
             fake_genre_id = faker.random_int(min=100000, max=999999)
-            non_existent_genre = db_helper.genres.get_genre_by_id(fake_genre_id)
-            assert non_existent_genre is None
-            
-            # Тестируем поиск несуществующего жанра по названию
+            assert db_helper.genres.get_genre_by_id(fake_genre_id) is None
+
             fake_genre_name = f"NonExistent Genre {faker.uuid4()}"
-            non_existent_genre_by_name = db_helper.genres.get_genre_by_name(fake_genre_name)
-            assert non_existent_genre_by_name is None
-            
-            # Проверяем, что несуществующий жанр не существует
+            assert db_helper.genres.get_genre_by_name(fake_genre_name) is None
             assert not db_helper.genres.genre_exists_by_name(fake_genre_name)
-            
         finally:
-            # Очистка: удаляем созданный жанр
             db_helper.cleanup_test_data([created_genre])
 
-
     def test_genre_deletion(self, db_helper):
-        """ Тест удаления жанров """
+        """Тест удаления жанров."""
+        genre_data = {"name": f"To Delete Genre {faker.word()}_{str(faker.uuid4())[:8]}"}
 
-        # Создаем жанр для удаления
-        genre_data = {'name': f"To Delete Genre {faker.word()}"}
-        
         genre_to_delete = db_helper.genres.create_test_genre(genre_data)
         genre_id = genre_to_delete.id
         genre_name = genre_to_delete.name
-        
-        # Удаляем жанр
+
         db_helper.genres.delete_genre(genre_to_delete)
-        
-        # Проверяем, что жанр удален
+
         assert db_helper.genres.get_genre_by_id(genre_id) is None
         assert db_helper.genres.get_genre_by_name(genre_name) is None

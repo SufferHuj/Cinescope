@@ -1,45 +1,48 @@
-""" Модель фильма для работы с базой данных """
+"""ORM-модель фильма (таблица movies)."""
 
-from sqlalchemy import Column, String, Integer, Text, DateTime, Boolean, Float
-from sqlalchemy.orm import declarative_base
-from typing import Dict, Any
+from datetime import datetime
+from typing import Any
 
-Base = declarative_base()
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from db_models.base import Base
 
 
 class MovieDBModel(Base):
-    """ Модель фильма в БД """
+    """Модель фильма в БД PostgreSQL."""
 
-    __tablename__ = 'movies'
+    __tablename__ = "movies"
 
-    id = Column(Integer, primary_key=True)  # int в БД
-    name = Column(String)  # text в БД
-    price = Column(Integer)  # int в БД
-    description = Column(Text)  # text в БД
-    image_url = Column(String)  # text в БД
-    location = Column(String)  # text в БД
-    published = Column(Boolean)  # bool в БД
-    rating = Column(Float)  # float в БД
-    genre_id = Column(Integer)  # int в БД
-    created_at = Column(DateTime)  # timestamp в БД
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    price: Mapped[int] = mapped_column(Integer, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    image_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    location: Mapped[str] = mapped_column(String(3), nullable=False)
+    published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    rating: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    genre_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("genres.id", onupdate="CASCADE", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
-    def to_dict(self) -> Dict[str, Any]:
-        """ Преобразование объекта фильма в словарь. Returns: Словарь с данными фильма для сериализации """
-
+    def to_dict(self) -> dict[str, Any]:
+        """Преобразование объекта фильма в словарь."""
         return {
-            'id': self.id,
-            'name': self.name,
-            'price': self.price,
-            'description': self.description,
-            'image_url': self.image_url,
-            'location': self.location,
-            'published': self.published,
-            'rating': self.rating,
-            'genre_id': self.genre_id,
-            'created_at': self.created_at
+            "id": self.id,
+            "name": self.name,
+            "price": self.price,
+            "description": self.description,
+            "image_url": self.image_url,
+            "location": self.location,
+            "published": self.published,
+            "rating": self.rating,
+            "genre_id": self.genre_id,
+            "created_at": self.created_at,
         }
 
-    def __repr__(self):
-        """ Строковое представление объекта фильма для отладки """
-
-        return f"<Movie(id='{self.id}', name='{self.name}', price={self.price})>"
+    def __repr__(self) -> str:
+        return f"<Movie(id={self.id}, name='{self.name}', price={self.price})>"
