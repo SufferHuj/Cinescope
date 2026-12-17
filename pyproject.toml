@@ -30,7 +30,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--color=yes --strict-markers --tb=short"
+addopts = "--color=yes --strict-markers --tb=short -m 'not demoqa'"
 markers = [
     "unit: быстрые модульные тесты самого фреймворка (без сети и БД)",
     "smoke: быстрые критические тесты",

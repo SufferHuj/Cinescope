@@ -13,29 +13,35 @@ from custom_requester.custom_requester import CustomRequester
 
 @lru_cache(maxsize=1)
 def _probe_stage_http() -> tuple[bool, str]:
-    """Однократная проверка сетевой доступности HTTP стенда Cinescope за сессию."""
+    """Однократная проверка сетевой доступности HTTP стенда Cinescope за сессию (с 1 повтором от флаков сети)."""
     url = f"{settings.movies_base_url.rstrip('/')}/genres"
-    try:
-        resp = requests.get(url, timeout=5)
-        if resp.status_code >= 500:
-            return False, f"HTTP {resp.status_code} от {url}"
-        return True, ""
-    except requests.RequestException as exc:
-        return False, f"{type(exc).__name__}: {exc}"
+    last_error = ""
+    for _ in range(2):
+        try:
+            resp = requests.get(url, timeout=10)
+            if resp.status_code < 500:
+                return True, ""
+            last_error = f"HTTP {resp.status_code} от {url}"
+        except requests.RequestException as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+    return False, last_error
 
 
 @lru_cache(maxsize=1)
 def _probe_stage_db() -> tuple[bool, str]:
-    """Однократная проверка TCP-доступности Stage PostgreSQL за сессию."""
+    """Однократная проверка TCP-доступности Stage PostgreSQL за сессию (с 1 повтором)."""
     host = settings.active_db_host
     port = settings.active_db_port
     if not host:
         return False, "DB_MOVIES_HOST не задан"
-    try:
-        with socket.create_connection((host, port), timeout=5):
-            return True, ""
-    except OSError as exc:
-        return False, f"{type(exc).__name__} ({host}:{port}): {exc}"
+    last_error = ""
+    for _ in range(2):
+        try:
+            with socket.create_connection((host, port), timeout=10):
+                return True, ""
+        except OSError as exc:
+            last_error = f"{type(exc).__name__} ({host}:{port}): {exc}"
+    return False, last_error
 
 
 @pytest.fixture(autouse=True)
