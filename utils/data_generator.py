@@ -24,26 +24,22 @@ class DataGenerator:
         return f"{faker.first_name()} {faker.last_name()}"
 
     @staticmethod
-    def generation_random_password():
-        """ Генерация пароля, соответствующего требованиям системы """
+    def generation_random_password() -> str:
+        """Генерация пароля, гарантированно соответствующего требованиям системы (верхний/нижний регистр, цифра, >=8 символов)."""
+        upper = random.choice(string.ascii_uppercase)
+        lower = random.choice(string.ascii_lowercase)
+        digit = random.choice(string.digits)
 
-        # Гарантируем наличие хотя бы одной буквы и одной цифры
-        letters = random.choice(string.ascii_lowercase)  # одна буква
-        digits = random.choice(string.digits)  # одна цифра
-
-        # Дополняем пароль случайными символами из допустимого набора
         special_chars = "?@#$%^&*|:"
-
         all_chars = string.ascii_letters + string.digits + special_chars
 
-        remaining_length = random.randint(6, 18)  # остальная длина пароля
-        remaining_chars = ''.join(random.choices(all_chars, k=remaining_length))
+        remaining_length = random.randint(6, 16)
+        remaining_chars = "".join(random.choices(all_chars, k=remaining_length))
 
-        # Перемешиваем пароль для рандомизации
-        password = list(letters + digits + remaining_chars)
+        password = list(upper + lower + digit + remaining_chars)
         random.shuffle(password)
 
-        return ''.join(password)
+        return "".join(password)
 
     @staticmethod
     def generation_random_uuid():

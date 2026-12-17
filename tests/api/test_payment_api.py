@@ -61,7 +61,7 @@ class TestPaymentAPI:
                 200,
                 marks=pytest.mark.xfail(
                     strict=True,
-                    reason="Known backend RBAC issue: роль ADMIN получает 403 на GET /user платежей",
+                    reason="BUG-05: GET /user платежей возвращает 403 Forbidden для роли ADMIN вместо 200 OK",
                 ),
             ),
             ("common_user", 200),

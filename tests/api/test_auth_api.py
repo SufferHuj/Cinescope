@@ -77,3 +77,53 @@ class TestAuthAPI:
 
         assert error_data.error is not None, "Сообщение об ошибке отсутствует в ответе"
         assert "Unauthorized" in error_data.error, "Сообщение об ошибке некорректное"
+
+    @pytest.mark.negative
+    def test_register_duplicate_email(self, api_manager: ApiManager, registered_user):
+        """Попытка повторной регистрации на уже занятый email возвращает 409 Conflict."""
+        password = DataGenerator.generation_random_password()
+        duplicate_payload = {
+            "email": registered_user["email"],
+            "fullName": DataGenerator.generation_random_name(),
+            "password": password,
+            "passwordRepeat": password,
+        }
+
+        response = api_manager.auth_api.register_user(duplicate_payload, expected_status=409)
+        error_data = ErrorResponse(**response.json())
+
+        assert error_data.statusCode == 409
+        assert error_data.error == "Conflict"
+
+    @pytest.mark.negative
+    def test_register_password_mismatch(self, api_manager: ApiManager):
+        """Регистрация с несовпадающими password и passwordRepeat возвращает 400 Bad Request."""
+        password = DataGenerator.generation_random_password()
+        payload = {
+            "email": DataGenerator.generation_random_email(),
+            "fullName": DataGenerator.generation_random_name(),
+            "password": password,
+            "passwordRepeat": f"{password}!",
+        }
+
+        response = api_manager.auth_api.register_user(payload, expected_status=400)
+        error_data = ErrorResponse(**response.json())
+
+        assert error_data.statusCode == 400
+        assert error_data.error == "Bad Request"
+
+    @pytest.mark.negative
+    def test_register_weak_password(self, api_manager: ApiManager):
+        """Регистрация со слабым паролем (<8 символов, без заглавной буквы) возвращает 400 Bad Request."""
+        payload = {
+            "email": DataGenerator.generation_random_email(),
+            "fullName": DataGenerator.generation_random_name(),
+            "password": "123",
+            "passwordRepeat": "123",
+        }
+
+        response = api_manager.auth_api.register_user(payload, expected_status=400)
+        error_data = ErrorResponse(**response.json())
+
+        assert error_data.statusCode == 400
+        assert error_data.error == "Bad Request"

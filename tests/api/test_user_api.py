@@ -110,13 +110,14 @@ class TestUserAPI:
         )
 
     @pytest.mark.negative
+    @pytest.mark.xfail(
+        strict=True,
+        reason="BUG-01: GET /user/{uuid} для несуществующего пользователя возвращает 200 {} вместо 404 Not Found",
+    )
     def test_get_user_not_found(self, super_admin):
-        """Запрос несуществующего пользователя по UUID возвращает пустой объект."""
+        """Запрос несуществующего пользователя по UUID должен возвращать 404 Not Found."""
         non_existent_id = DataGenerator.generation_random_uuid()
 
-        response = super_admin.api.user_api.get_user(non_existent_id, expected_status=[200, 404])
-        if response.status_code == 200:
-            assert response.json() == {}, "Для несуществующего пользователя ожидался пустой JSON-объект"
-        else:
-            error_data = ErrorResponse(**response.json())
-            assert error_data.error or error_data.message
+        response = super_admin.api.user_api.get_user(non_existent_id, expected_status=404)
+        error_data = ErrorResponse(**response.json())
+        assert error_data.statusCode == 404

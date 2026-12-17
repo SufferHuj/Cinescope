@@ -81,6 +81,29 @@ class TestMovieAPI:
         finally:
             super_admin.api.movies_api.delete_movie(create_response.id, expected_status=[200, 404])
 
+    # Тесты для PATCH /movies/{id}
+    def test_patch_movie_valid_data(self, create_movie, super_admin):
+        """Успешное частичное обновление названия и цены фильма (SUPER_ADMIN)."""
+        updated_payload = {
+            "name": f"Обновлённый фильм {create_movie}",
+            "price": 777,
+        }
+
+        patch_response = super_admin.api.movies_api.patch_movie(
+            movie_id=create_movie,
+            movie_data=updated_payload,
+            expected_status=200,
+        )
+        patched_movie = GetMovieResponse(**patch_response.json())
+        assert patched_movie.id == create_movie
+        assert patched_movie.name == updated_payload["name"]
+        assert patched_movie.price == updated_payload["price"]
+
+        get_response = super_admin.api.movies_api.get_movie(create_movie, expected_status=200)
+        fetched_movie = GetMovieResponse(**get_response.json())
+        assert fetched_movie.name == updated_payload["name"]
+        assert fetched_movie.price == updated_payload["price"]
+
     # Тест для DELETE /movies/{id}
     def test_delete_movie_success(self, create_movie, super_admin):
         """Успешное удаление фильма с валидным ID и проверка 404 после удаления."""
@@ -109,6 +132,30 @@ class TestMovieAPI:
 
         assert error_response.statusCode == 403, "Код ошибки должен быть 403"
         assert error_response.error == "Forbidden", "Ошибка должна быть 'Forbidden'"
+
+    @pytest.mark.negative
+    def test_patch_movie_forbidden_for_common_user(self, create_movie, common_user):
+        """Проверка запрета обновления фильма под ролью USER (403 Forbidden)."""
+        response = common_user.api.movies_api.patch_movie(
+            movie_id=create_movie,
+            movie_data={"price": 999},
+            expected_status=403,
+        )
+        error_response = MovieErrorResponse(**response.json())
+        assert error_response.statusCode == 403
+        assert error_response.error == "Forbidden"
+
+    @pytest.mark.negative
+    def test_patch_movie_not_found(self, super_admin):
+        """Обновление несуществующего фильма возвращает 404 Not Found."""
+        response = super_admin.api.movies_api.patch_movie(
+            movie_id=99_999_999,
+            movie_data={"price": 500},
+            expected_status=404,
+        )
+        error_response = MovieErrorResponse(**response.json())
+        assert error_response.statusCode == 404
+        assert error_response.error == "Not Found"
 
     @pytest.mark.negative
     @pytest.mark.parametrize(

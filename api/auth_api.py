@@ -1,3 +1,5 @@
+import random
+import time
 from typing import Any
 
 import requests
@@ -30,14 +32,29 @@ class AuthAPI(CustomRequester):
             expected_status=expected_status,
         )
 
-    def authenticate(self, user_creds: tuple[str, str]) -> str:
-        """Аутентификация пользователя и установка Bearer-токена в заголовки сессии."""
+    def authenticate(self, user_creds: tuple[str, str], max_attempts: int = 3) -> str:
+        """Аутентификация пользователя и установка Bearer-токена в заголовки сессии.
+
+        Включает retry с небольшим jitter на случай конкурентного логина одной учётной
+        записи из нескольких воркеров pytest-xdist (гонка записи refresh-токена на бэкенде).
+        """
         login_data = {
             "email": user_creds[0],
             "password": user_creds[1],
         }
 
-        response = self.login_user(login_data, expected_status=[200, 201]).json()
+        last_response: requests.Response | None = None
+        for attempt in range(1, max_attempts + 1):
+            last_response = self.login_user(login_data, expected_status=None)
+            if last_response.status_code in (200, 201):
+                break
+            if last_response.status_code >= 500 and attempt < max_attempts:
+                time.sleep(0.25 * attempt + random.uniform(0.05, 0.25))
+                continue
+            self.login_user(login_data, expected_status=[200, 201])
+
+        assert last_response is not None
+        response = last_response.json()
         if "accessToken" not in response:
             raise KeyError("accessToken is missing in login response")
 

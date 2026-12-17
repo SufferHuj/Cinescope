@@ -81,15 +81,18 @@ class TestGenresAPI:
         assert error_data.message == "Unauthorized", "В ответе отсутствует причина ошибки"
 
     @pytest.mark.negative
+    @pytest.mark.xfail(
+        strict=True,
+        reason="BUG-04: POST /genres не валидирует пустое поле name (возвращает 409 Conflict из-за существующей пустой записи вместо 400 Bad Request)",
+    )
     def test_create_genre_empty_name(self, super_admin):
-        """Проверка создания жанра с пустым названием."""
+        """Проверка отклонения создания жанра с пустым названием (400 Bad Request)."""
         response = super_admin.api.genres_api.create_genre(
             genre_data={"name": ""},
-            expected_status=[400, 409],
+            expected_status=400,
         )
         error_data = ErrorResponse(**response.json())
-        assert error_data.message is not None, "В ответе отсутствует поле message"
-        assert error_data.error is not None, "В ответе отсутствует поле error"
+        assert error_data.error == "Bad Request"
 
     @pytest.mark.negative
     def test_create_genre_without_name(self, super_admin):

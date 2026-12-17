@@ -152,10 +152,10 @@ class TestReviewsAPI:
         )
 
     @pytest.mark.negative
-    def test_create_review_bad_request(self, common_user, create_movie):
-        """Создание отзыва с некорректным типом рейтинга (ожидается 400 Bad Request)."""
+    def test_create_review_invalid_rating_type(self, common_user, create_movie):
+        """Создание отзыва с нечисловым рейтингом возвращает 400 Bad Request."""
         invalid_review_data = {
-            "text": "Некорректный отзыв",
+            "text": "Некорректный тип рейтинга",
             "rating": "invalid_rating",
         }
 
@@ -167,6 +167,33 @@ class TestReviewsAPI:
         error_data = ErrorResponse(**response.json())
         assert error_data.statusCode == 400
         assert error_data.error == "Bad Request"
+
+    @pytest.mark.negative
+    @pytest.mark.parametrize("invalid_rating", [0, 7], ids=["rating_0", "rating_7"])
+    @pytest.mark.xfail(
+        strict=True,
+        reason="BUG-02: POST /movies/{id}/reviews принимает рейтинг вне допустимого диапазона 1..5 (201 вместо 400)",
+    )
+    def test_create_review_rating_out_of_range(self, common_user, create_movie, invalid_rating):
+        """Создание отзыва с рейтингом вне диапазона 1..5 должно отклоняться с 400 Bad Request."""
+        common_user.api.reviews_api.create_review(
+            movie_id=create_movie,
+            review_data={"text": "Проверка граничных значений рейтинга", "rating": invalid_rating},
+            expected_status=400,
+        )
+
+    @pytest.mark.negative
+    @pytest.mark.xfail(
+        strict=True,
+        reason="BUG-03: POST /movies/{id}/reviews сохраняет отзыв с пустым текстом (201 вместо 400)",
+    )
+    def test_create_review_empty_text(self, common_user, create_movie):
+        """Создание отзыва с пустым текстом должно отклоняться с 400 Bad Request."""
+        common_user.api.reviews_api.create_review(
+            movie_id=create_movie,
+            review_data={"text": "", "rating": 4},
+            expected_status=400,
+        )
 
     @pytest.mark.negative
     def test_create_review_conflict(self, common_user, create_movie, review_data):
