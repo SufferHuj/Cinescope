@@ -6,7 +6,10 @@ __pycache__/
 .Python
 *.so
 .coverage
+htmlcov/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 
 # Environment variables
 .env
@@ -17,7 +20,6 @@ __pycache__/
 venv/
 .venv/
 env/
-../.venv/Lib
 
 # IDE
 .idea/
@@ -29,13 +31,14 @@ env/
 .DS_Store
 Thumbs.db
 
-# Database examples with credentials
-db_requester/sql_alchemy_client_simple_example.py
-
-
-# Screenshots from tests
+# Test reports & artifacts
+allure-results/
+allure-report/
+reports/
+test-results/
 screenshots/
-
-PydanticExamples/
-# Ignore test/UI artifacts
 files/
+
+# Local sandbox / examples
+db_requester/sql_alchemy_client_simple_example.py
+PydanticExamples/

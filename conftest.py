@@ -1,27 +1,12 @@
-# Импорт всех фикстур из отдельных модулей
-# Это позволяет pytest автоматически обнаруживать все фикстуры
+"""Корневая конфигурация pytest и регистрация модулей фикстур."""
 
-# Базовые фикстуры (сессии, API менеджер)
-from fixtures.base_fixtures import *
-
-# Фикстуры для аутентификации и пользователей
-from fixtures.auth_fixtures import *
-
-# Фикстуры для фильмов
-from fixtures.movies_fixtures import *
-
-# Фикстуры для жанров
-from fixtures.genres_fixtures import *
-
-# Фикстуры для отзывов
-from fixtures.reviews_fixtures import *
-
-# Фикстуры для платежей
-from fixtures.payment_fixtures import *
-
-# Фикстуры для БД тестов
-from fixtures.db_fixtures import *
-
-# Фикстуры для UI тестов
-from fixtures.ui_fixtures import *
-    
+pytest_plugins = [
+    "fixtures.base_fixtures",
+    "fixtures.auth_fixtures",
+    "fixtures.movies_fixtures",
+    "fixtures.genres_fixtures",
+    "fixtures.reviews_fixtures",
+    "fixtures.payment_fixtures",
+    "fixtures.db_fixtures",
+    "fixtures.ui_fixtures",
+]

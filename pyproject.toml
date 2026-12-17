@@ -1,0 +1,71 @@
+[project]
+name = "cinescope-tests"
+version = "1.0.0"
+description = "Automated API, Database, and UI test framework for Cinescope"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "allure-pytest>=2.15.0",
+    "Faker>=37.0.0",
+    "playwright>=1.48.0",
+    "psycopg2-binary>=2.9.9",
+    "pydantic>=2.11.0",
+    "pydantic-settings>=2.10.0",
+    "pytest>=8.3.5",
+    "pytest-html>=4.1.1",
+    "pytest-playwright>=0.7.1",
+    "pytest-rerunfailures>=16.0.0",
+    "pytest-xdist>=3.6.1",
+    "python-dotenv>=1.1.0",
+    "requests>=2.32.3",
+    "SQLAlchemy>=2.0.36",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.11.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--color=yes --strict-markers --tb=short"
+markers = [
+    "smoke: быстрые критические тесты",
+    "regression: полный регрессионный набор",
+    "slow: длительные тесты",
+    "api: API-тесты",
+    "db: тесты базы данных",
+    "ui: UI-тесты Cinescope",
+    "e2e: интеграционные и сквозные тесты (API + DB / UI)",
+    "negative: негативные сценарии",
+    "demoqa: отдельные учебные UI-тесты для demoqa.com",
+]
+log_cli = true
+log_cli_level = "INFO"
+log_format = "%(asctime)s %(levelname)s %(message)s"
+log_date_format = "%Y-%m-%d %H:%M:%S"
+log_cli_format = "%(asctime)s %(levelname)s %(message)s"
+log_cli_date_format = "%Y-%m-%d %H:%M:%S"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+exclude = [
+    ".git",
+    ".venv",
+    "__pycache__",
+    ".pytest_cache",
+    "PydanticExamples",
+    "files",
+    "screenshots",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]
+ignore = ["B008"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
