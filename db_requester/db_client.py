@@ -1,4 +1,4 @@
-"""Модуль для ленивой инициализации подключения к БД PostgreSQL."""
+"""Модуль для ленивой инициализации подключения к БД PostgreSQL (поддерживает ENV=stage|local)."""
 
 from functools import lru_cache
 
@@ -10,27 +10,35 @@ from config import settings
 
 
 def _build_db_url() -> URL:
-    """Собирает безопасный SQLAlchemy URL и проверяет наличие обязательных параметров."""
+    """Собирает безопасный SQLAlchemy URL для активного профиля окружения (stage или local)."""
+    host = settings.active_db_host
+    port = settings.active_db_port
+    database = settings.active_db_name
+    username = settings.active_db_username
+    password = settings.active_db_password
+
     missing = [
-        env_name
-        for env_name, value in (
-            ("DB_MOVIES_HOST", settings.db_movies_host),
-            ("DB_MOVIES_NAME", settings.db_movies_name),
-            ("DB_MOVIES_USERNAME", settings.db_movies_username),
-            ("DB_MOVIES_PASSWORD", settings.db_movies_password),
+        name
+        for name, value in (
+            ("DB_HOST", host),
+            ("DB_NAME", database),
+            ("DB_USERNAME", username),
+            ("DB_PASSWORD", password),
         )
         if not value
     ]
     if missing:
-        raise ValueError(f"Отсутствуют обязательные переменные окружения для БД: {', '.join(missing)}")
+        raise ValueError(
+            f"Отсутствуют обязательные параметры подключения к БД (ENV={settings.env}): {', '.join(missing)}"
+        )
 
     return URL.create(
         drivername="postgresql+psycopg2",
-        username=settings.db_movies_username,
-        password=settings.db_movies_password,
-        host=settings.db_movies_host,
-        port=settings.db_movies_port,
-        database=settings.db_movies_name,
+        username=username,
+        password=password,
+        host=host,
+        port=port,
+        database=database,
     )
 
 
@@ -59,6 +67,9 @@ if __name__ == "__main__":
     session = get_db_session()
     try:
         session.execute(text("SELECT 1"))
-        print(f"[OK] Database connection successful: {settings.db_movies_host}:{settings.db_movies_port}/{settings.db_movies_name}")
+        print(
+            f"[OK] Database connection successful (ENV={settings.env}): "
+            f"{settings.active_db_host}:{settings.active_db_port}/{settings.active_db_name}"
+        )
     finally:
         session.close()

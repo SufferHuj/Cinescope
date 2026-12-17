@@ -2,10 +2,10 @@ from config import settings
 
 
 class MoviesDbCreds:
-    """Учётные данные для подключения к БД PostgreSQL."""
+    """Учётные данные для подключения к активной БД PostgreSQL (stage или local)."""
 
-    HOST = settings.db_movies_host
-    PORT = settings.db_movies_port
-    DATABASE_NAME = settings.db_movies_name
-    USERNAME = settings.db_movies_username
-    PASSWORD = settings.db_movies_password
+    HOST = settings.active_db_host
+    PORT = settings.active_db_port
+    DATABASE_NAME = settings.active_db_name
+    USERNAME = settings.active_db_username
+    PASSWORD = settings.active_db_password

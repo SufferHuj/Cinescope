@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: cinescope-local-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${LOCAL_DB_NAME:-cinescope_local}
+      POSTGRES_USER: ${LOCAL_DB_USERNAME:-cinescope}
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-cinescope_local_pass}
+    ports:
+      - "${LOCAL_DB_PORT:-5433}:5432"
+    volumes:
+      - ./docker/init_db.sql:/docker-entrypoint-initdb.d/01_init_db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LOCAL_DB_USERNAME:-cinescope} -d ${LOCAL_DB_NAME:-cinescope_local}"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
