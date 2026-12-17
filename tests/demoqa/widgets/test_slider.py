@@ -30,7 +30,6 @@ def test_slider_move(page: Page):
         page.keyboard.press("ArrowRight")
     expect(slider_value).to_have_value("55")
 
-    
     expect(page.get_by_role("slider")).to_be_visible()
     expect(page.get_by_role("slider")).to_have_value("55")
     # Значение в 0

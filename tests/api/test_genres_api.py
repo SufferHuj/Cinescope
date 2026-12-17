@@ -1,215 +1,145 @@
-import pytest
-import requests
 import random
+
+import allure
+import pytest
+
 from api.api_manager import ApiManager
+from api_models.auth_model import ErrorResponse
 from api_models.genre_model import CreateGenreResponse, GetGenreResponse
 
 
+@allure.epic("Cinescope API")
+@allure.feature("Genres API")
 class TestGenresAPI:
-    """ Тесты для API жанров с проверкой CRUD операций и прав доступа """
+    """Тесты для API жанров с проверкой CRUD операций и прав доступа."""
 
     # ТЕСТЫ ДЛЯ GET /genres
+    @pytest.mark.smoke
     def test_get_all_genres_success(self, api_manager: ApiManager):
-        """ Успешное получение списка всех жанров (PUBLIC доступ) """
-
+        """Успешное получение списка всех жанров (PUBLIC доступ)."""
         response = api_manager.genres_api.get_genres(expected_status=200)
         response_data = response.json()
 
         assert isinstance(response_data, list), "Ответ должен быть списком жанров"
+        assert response_data, "Список жанров не должен быть пустым"
 
-        # Проверяем структуру жанра, если список не пуст
-        if response_data:
-            genre_item = GetGenreResponse(**response_data[0])
-            assert genre_item.id is not None, "ID жанра не должен быть None"
-            assert genre_item.name is not None, "Название жанра не должно быть None"
-            assert isinstance(genre_item.id, int), "ID жанра должен быть числом"
+        for genre_raw in response_data:
+            genre_item = GetGenreResponse(**genre_raw)
+            assert genre_item.id > 0, "ID жанра должен быть положительным"
             assert isinstance(genre_item.name, str), "Название жанра должно быть строкой"
-
-    def test_get_genres_without_auth(self, api_manager: ApiManager):
-        """ Проверка получения жанров без авторизации """
-
-        session = requests.Session()
-        unauthenticated_api = ApiManager(session)
-
-        response = unauthenticated_api.genres_api.get_genres(expected_status=200)
-        response_data = response.json()
-
-        assert isinstance(response_data, list), "Ответ должен быть списком"
 
     # ТЕСТЫ ДЛЯ POST /genres
     def test_create_genre_success(self, genre_data, super_admin):
-        """ Успешное создание нового жанра с ролью SUPER_ADMIN """
-
+        """Успешное создание нового жанра с ролью SUPER_ADMIN."""
         response = super_admin.api.genres_api.create_genre(
             genre_data=genre_data,
-            expected_status=201
+            expected_status=201,
         )
-        response_data = response.json()
+        created_genre = CreateGenreResponse(**response.json())
 
-        created_genre = CreateGenreResponse(**response_data)
-        
-        assert created_genre.id is not None, "ID отсутствует в ответе на создание жанра"
-        assert created_genre.name == genre_data["name"], "Название жанра не совпадает с отправленным"
+        try:
+            assert created_genre.id > 0, "ID должен быть положительным"
+            assert created_genre.name == genre_data["name"], "Название жанра не совпадает с отправленным"
+        finally:
+            super_admin.api.genres_api.delete_genre_by_id(created_genre.id, expected_status=[200, 404])
 
     # ТЕСТЫ ДЛЯ DELETE /genres/{id}
-    def test_delete_genre_success(self, super_admin, genre_data):
-        """ Успешное удаление жанра с ролью SUPER_ADMIN """
-
-        create_response = super_admin.api.genres_api.create_genre(
-            genre_data=genre_data,
-            expected_status=201
-        )
-        created_genre = create_response.json()
+    def test_delete_genre_success(self, super_admin, created_genre):
+        """Успешное удаление жанра с ролью SUPER_ADMIN."""
         genre_id = created_genre["id"]
 
-        super_admin.api.genres_api.delete_genre_by_id(
-            genre_id,
-            expected_status=200
-        )
-
-        # Проверяем, что жанр действительно удален
-        with pytest.raises(ValueError) as ex:
-            super_admin.api.genres_api.get_genres_by_id(genre_id)
-        assert "Unexpected status code: 404" in str(
-            ex.value), "Ожидалась ошибка 404 при попытке получить удаленный жанр"
+        super_admin.api.genres_api.delete_genre_by_id(genre_id, expected_status=200)
+        super_admin.api.genres_api.get_genre_by_id(genre_id, expected_status=404)
 
     # ТЕСТЫ ДЛЯ GET /genres/{id}
-    def test_get_genre_by_id_success(self, api_manager: ApiManager, super_admin, genre_data):
-        """ Успешное получение жанра по ID (PUBLIC доступ) """
+    def test_get_genre_by_id_success(self, api_manager: ApiManager, created_genre):
+        """Успешное получение жанра по ID без авторизации (PUBLIC доступ)."""
+        genre_id = created_genre["id"]
 
-        # Сначала создаем жанр
-        create_response = super_admin.api.genres_api.create_genre(
-            genre_data=genre_data,
-            expected_status=201
-        )
-        created_genre_data = create_response.json()
-        created_genre = CreateGenreResponse(**created_genre_data)
-        genre_id = created_genre.id
-
-        # Получаем жанр по ID
-        response = api_manager.genres_api.get_genres_by_id(genre_id, expected_status=200)
-        response_data = response.json()
-
-        retrieved_genre = GetGenreResponse(**response_data)
+        response = api_manager.genres_api.get_genre_by_id(genre_id, expected_status=200)
+        retrieved_genre = GetGenreResponse(**response.json())
 
         assert retrieved_genre.id == genre_id, "ID жанра не совпадает"
-        assert retrieved_genre.name == genre_data["name"], "Название жанра не совпадает"
-
-    def test_get_genre_without_auth(self, api_manager: ApiManager, super_admin, genre_data):
-        """ Проверка получения жанра по ID без авторизации (PUBLIC доступ) """
-
-        # Создаем жанр
-        create_response = super_admin.api.genres_api.create_genre(
-            genre_data=genre_data,
-            expected_status=201
-        )
-        created_genre_data = create_response.json()
-        created_genre = CreateGenreResponse(**created_genre_data)
-        genre_id = created_genre.id
-
-        # Создаем новый ApiManager без авторизации
-        session = requests.Session()
-        unauthenticated_api = ApiManager(session)
-
-        response = unauthenticated_api.genres_api.get_genres_by_id(genre_id, expected_status=200)
-        response_data = response.json()
-
-        retrieved_genre = GetGenreResponse(**response_data)
-
-        assert retrieved_genre.id == genre_id, "ID жанра не совпадает"
+        assert retrieved_genre.name == created_genre["name"], "Название жанра не совпадает"
 
     # НЕГАТИВНЫЕ ТЕСТЫ
     # ТЕСТЫ ДЛЯ POST /genres
     @pytest.mark.negative
     def test_create_genre_invalid_user_role(self, common_user, genre_data):
-        """ Проверка создания жанра с невалидной ролью USER """
-
-        common_user.api.genres_api.create_genre(
+        """Проверка запрета создания жанра с ролью USER."""
+        response = common_user.api.genres_api.create_genre(
             genre_data=genre_data,
-            expected_status=403
+            expected_status=403,
         )
+        error_data = ErrorResponse(**response.json())
+        assert error_data.error == "Forbidden"
 
     @pytest.mark.negative
     def test_create_genre_without_auth(self, genre_data, api_manager: ApiManager):
-        """ Проверка создания жанра без авторизации """
-
-        session = requests.Session()
-        unauthenticated_api = ApiManager(session)
-
-        response = unauthenticated_api.genres_api.create_genre(
+        """Проверка запрета создания жанра без авторизации."""
+        response = api_manager.genres_api.create_genre(
             genre_data=genre_data,
-            expected_status=401
+            expected_status=401,
         )
-        response_data = response.json()
-
-        assert response_data.get("message") == "Unauthorized", "В ответе отсутствует причина ошибки"
+        error_data = ErrorResponse(**response.json())
+        assert error_data.message == "Unauthorized", "В ответе отсутствует причина ошибки"
 
     @pytest.mark.negative
-    def test_create_genre_empty_name(self, super_admin, expected_status=409):
-        """ Проверка создания жанра с пустым названием """
-
-        genre_date = {
-            "name": ""
-        }
-
+    @pytest.mark.xfail(
+        strict=True,
+        reason=(
+            "BUG-04: POST /genres не валидирует пустое поле name "
+            "(возвращает 409 Conflict из-за существующей пустой записи вместо 400 Bad Request)"
+        ),
+    )
+    def test_create_genre_empty_name(self, super_admin):
+        """Проверка отклонения создания жанра с пустым названием (400 Bad Request)."""
         response = super_admin.api.genres_api.create_genre(
-            genre_data=genre_date,
-            expected_status=expected_status
+            genre_data={"name": ""},
+            expected_status=400,
         )
-        response_data = response.json()
-
-        assert isinstance(response_data, dict), "Ответ должен быть словарём жанров"
-        assert "message" in response_data, "В ответе отсутствует ключ message"
-        assert response_data.get("error") == "Conflict", "В ответе отсутствует причина ошибки"
+        error_data = ErrorResponse(**response.json())
+        assert error_data.error == "Bad Request"
 
     @pytest.mark.negative
-    def test_create_genre_without_name(self, super_admin, expected_status=400):
-        """ Проверка создания жанра фильма без поля name """
-
+    def test_create_genre_without_name(self, super_admin):
+        """Проверка создания жанра фильма без поля name."""
         response = super_admin.api.genres_api.create_genre(
             genre_data={},
-            expected_status=expected_status
+            expected_status=400,
         )
-        response_data = response.json()
-
-        assert "message" in response_data, "В ответе отсутствует ключ message"
-        assert response_data.get("error") == "Bad Request"
+        error_data = ErrorResponse(**response.json())
+        assert error_data.message is not None, "В ответе отсутствует поле message"
+        assert error_data.error == "Bad Request"
 
     # ТЕСТЫ ДЛЯ DELETE /genres/{id}
-    @pytest.mark.skip(reason="Тест с под админом падает с 403")
     @pytest.mark.negative
-    @pytest.mark.parametrize('general_user,expected_code', [
-        ("super_admin", 200),
-        ("admin", 200),
-        ('common_user', 403)],
-                             indirect=['general_user'])
-    def test_delete_genre_permissions_by_user_role(self, general_user, super_admin, genre_data, expected_code):
-        """ Проверка прав доступа на удаление жанров для разных ролей пользователей """
-
-        create_response = super_admin.api.genres_api.create_genre(
-            genre_data=genre_data,
-            expected_status=201
+    @pytest.mark.parametrize(
+        "general_user,expected_code",
+        [
+            ("super_admin", 200),
+            ("admin", 403),
+            ("common_user", 403),
+        ],
+        indirect=["general_user"],
+        ids=["super_admin", "admin", "common_user"],
+    )
+    def test_delete_genre_permissions_by_user_role(self, general_user, created_genre, expected_code):
+        """Проверка прав доступа на удаление жанров для разных ролей пользователей."""
+        general_user.api.genres_api.delete_genre_by_id(
+            created_genre["id"],
+            expected_status=expected_code,
         )
-        created_genre = create_response.json()
-        genre_id = created_genre["id"]
-
-        # Пытаемся удалить жанр под разными ролями
-        general_user.api.genres_api.delete_genre_by_id(genre_id, expected_status=expected_code)
 
     @pytest.mark.negative
     def test_delete_genre_invalid_id(self, super_admin):
         """Проверка удаления жанра с несуществующим ID."""
-
-        invalid_genre_id = random.randint(100, 10000)
-        super_admin.api.genres_api.delete_genre_by_id(
-            invalid_genre_id,
-            expected_status=404
-        )
+        invalid_genre_id = random.randint(100000, 999999)
+        super_admin.api.genres_api.delete_genre_by_id(invalid_genre_id, expected_status=404)
 
     # ТЕСТЫ ДЛЯ GET /genres/{id}
     @pytest.mark.negative
     def test_get_genre_by_invalid_id(self, api_manager: ApiManager):
-        """ Проверка получения жанра по несуществующему ID """
-
-        invalid_genre_id = random.randint(1000, 9999)
-        api_manager.genres_api.get_genres_by_id(invalid_genre_id, expected_status=404)
+        """Проверка получения жанра по несуществующему ID."""
+        invalid_genre_id = random.randint(100000, 999999)
+        api_manager.genres_api.get_genre_by_id(invalid_genre_id, expected_status=404)

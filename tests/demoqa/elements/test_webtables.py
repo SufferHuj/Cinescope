@@ -3,9 +3,9 @@ from playwright.sync_api import Page, expect
 
 def test_webtables(page: Page):
     """Тест работы с веб-таблицей на странице Web Tables"""
-    
+
     page.goto("https://demoqa.com/webtables")
-    
+
     page.locator("button#addNewRecordButton").click()
     expect(page.locator(".modal-title#registration-form-modal:has-text('Registration Form')")).to_be_visible()
     expect(page.locator(".modal-body #userForm")).to_be_visible()

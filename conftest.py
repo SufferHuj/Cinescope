@@ -1,27 +1,68 @@
-# Импорт всех фикстур из отдельных модулей
-# Это позволяет pytest автоматически обнаруживать все фикстуры
+"""Корневая конфигурация pytest: регистрация фикстур, воспроизводимый --seed и авто-маркировка слоёв."""
 
-# Базовые фикстуры (сессии, API менеджер)
-from fixtures.base_fixtures import *
+import os
+import random
 
-# Фикстуры для аутентификации и пользователей
-from fixtures.auth_fixtures import *
+import pytest
+from faker import Faker
 
-# Фикстуры для фильмов
-from fixtures.movies_fixtures import *
+from utils.data_generator import faker as global_faker
 
-# Фикстуры для жанров
-from fixtures.genres_fixtures import *
+pytest_plugins = [
+    "fixtures.base_fixtures",
+    "fixtures.auth_fixtures",
+    "fixtures.movies_fixtures",
+    "fixtures.genres_fixtures",
+    "fixtures.reviews_fixtures",
+    "fixtures.payment_fixtures",
+    "fixtures.db_fixtures",
+    "fixtures.ui_fixtures",
+]
 
-# Фикстуры для отзывов
-from fixtures.reviews_fixtures import *
 
-# Фикстуры для платежей
-from fixtures.payment_fixtures import *
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--seed",
+        action="store",
+        type=int,
+        default=None,
+        help="Фиксированный seed для генераторов random и Faker (для воспроизведения упавшего прогона).",
+    )
 
-# Фикстуры для БД тестов
-from fixtures.db_fixtures import *
 
-# Фикстуры для UI тестов
-from fixtures.ui_fixtures import *
-    
+def pytest_configure(config: pytest.Config) -> None:
+    cli_seed = config.getoption("--seed")
+    env_seed = os.environ.get("TEST_SEED")
+    seed = cli_seed if cli_seed is not None else (int(env_seed) if env_seed else random.randint(1, 999_999))
+
+    random.seed(seed)
+    Faker.seed(seed)
+    global_faker.seed_instance(seed)
+    config._cinescope_seed = seed  # type: ignore[attr-defined]
+
+
+def pytest_report_header(config: pytest.Config) -> str:
+    seed = getattr(config, "_cinescope_seed", "unknown")
+    return f"cinescope test data seed: {seed} (reproduce with: pytest --seed={seed})"
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Автоматически размечает тесты маркерами слоя и регрессии по расположению файла."""
+    for item in items:
+        path = item.path.as_posix()
+        if "/tests/unit/" in path:
+            item.add_marker(pytest.mark.unit)
+        elif "/tests/api/" in path:
+            item.add_marker(pytest.mark.api)
+            item.add_marker(pytest.mark.regression)
+        elif "/tests/db/" in path:
+            item.add_marker(pytest.mark.db)
+            item.add_marker(pytest.mark.regression)
+        elif "/tests/e2e/" in path:
+            item.add_marker(pytest.mark.e2e)
+            item.add_marker(pytest.mark.regression)
+        elif "/tests/ui/" in path:
+            item.add_marker(pytest.mark.ui)
+            item.add_marker(pytest.mark.regression)
+        elif "/tests/demoqa/" in path:
+            item.add_marker(pytest.mark.demoqa)

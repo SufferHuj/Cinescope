@@ -1,474 +1,192 @@
-# Cinescope
+# Cinescope — QA Automation Framework (API • Database • UI • E2E)
 
-Cinescope - это комплексный проект автоматизации тестирования для кинотеатрального сервиса. Проект обеспечивает полное покрытие тестами всех ключевых компонентов системы: от API endpoints до операций с базой данных, включая аутентификацию, управление контентом и платежные операции.
+[![CI](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml/badge.svg)](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Pytest](https://img.shields.io/badge/Pytest-8.3-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org/)
+[![Playwright](https://img.shields.io/badge/Playwright-Python-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev/python/)
+[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00)](https://www.sqlalchemy.org/)
+[![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063)](https://docs.pydantic.dev/)
+[![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+Многоуровневый фреймворк автоматизации тестирования веб-сервиса онлайн-кинотеатра **Cinescope** (микросервисы `Auth`, `Movies / Genres / Reviews`, `Payments`, БД `PostgreSQL` и веб-интерфейс на `React`).
+
+---
+
+## Ключевые инженерные решения
+
+- **4 уровня тестирования** в единой архитектуре:
+  1. **Unit (`tests/unit/`)** — самопроверка фреймворка без сети и БД (`< 0.1 с`): маскировка секретов, HTTP-клиент с моками, Pydantic-валидаторы, генераторы данных, переключение профилей окружений.
+  2. **Database (`tests/db/`)** — прямое тестирование таблиц, ограничений целостности (`UNIQUE`, `FK ON DELETE CASCADE`) и транзакций через доменные репозитории на **SQLAlchemy 2.0**. Работает как против `stage`, так и полностью автономно в локальном **Docker PostgreSQL 16**.
+  3. **REST API (`tests/api/`)** — контрактное и функциональное тестирование 3 микросервисов с валидацией схем через **Pydantic v2** и проверкой ролевой модели (`GUEST`, `USER`, `ADMIN`, `SUPER_ADMIN`).
+  4. **E2E & UI (`tests/e2e/`, `tests/ui/`)** — сквозные тесты консистентности **API ↔ PostgreSQL** и браузерные сценарии на **Playwright** (Page Object Model поверх `data-qa-id`).
+- **Независимость от внешнего стенда**: профили `ENV=local|stage` (`pydantic-settings`). На каждый push в GitHub Actions запускаются `ruff`, `unit` и `db` на локальном контейнере PostgreSQL со схемой стенда; при недоступности внешнего `stage` срабатывает session health-check с информативным `SKIPPED` вместо лавины `ConnectionError`.
+- **Безопасность и наблюдаемость**: автоматическая рекурсивная маскировка `Authorization`, `Cookie`, паролей, JWT-токенов и номеров карт в консольных curl-логах и вложениях **Allure**; скриншоты и `trace.zip` Playwright сохраняются и прикрепляются к отчёту **только при падении теста**.
+- **Скорость и параллелизм**: session-аутентификация администратора с защитой от гонки записи токенов между воркерами `pytest-xdist` сократила время прогона API-сьюта со **150 с до ~38 с** (`-n 4`), а все фикстуры и тесты гарантированно очищают созданные данные в `teardown`.
+- **Воспроизводимость**: каждый запуск фиксирует и выводит в заголовок сессии `seed` для `random` и `Faker` (`pytest --seed=<N>`).
+
+---
 
 ## Архитектура проекта
 
-Проект построен по модульной архитектуре с четким разделением ответственности:
+```mermaid
+flowchart TB
+    subgraph Suites["Тестовые наборы (tests/)"]
+        UNIT["unit/ (13 тестов)\nМоки, валидаторы, маскировка"]
+        API["api/ (83 теста)\nAuth, Users, Movies, Genres, Reviews, Payments"]
+        DB["db/ (25 тестов)\nCRUD, UNIQUE, транзакции счетов"]
+        E2E["e2e/ (4 теста)\nКонсистентность API ↔ PostgreSQL"]
+        UI["ui/ (6 тестов)\nPlaywright POM (data-qa-id)"]
+    end
 
-### 🎯 Основные компоненты
+    subgraph Core["Ядро фреймворка"]
+        CFG["config.py\nPydantic Settings (ENV=local|stage)"]
+        REQ["custom_requester/\nТаймауты, маскировка секретов, Allure steps"]
+        APIM["api/ + api_models/\nApiManager & Pydantic v2 контракты"]
+        DBM["db_requester/ + db_models/\nSQLAlchemy 2.0 DeclarativeBase & Domain Helpers"]
+        UIM["ui_models/\nBasePage, LoginPage, RegisterPage, MoviesPage"]
+        FIX["fixtures/\nРолевые сессии, авто-teardown, health-check"]
+    end
 
-- **API Layer** (`api/`) - Менеджеры для взаимодействия с REST API
-- **Database Layer** (`db_models/`, `db_requester/`) - Модели данных и модульная работа с БД
-- **Test Suites** (`tests/`) - Организованные тестовые наборы
-- **Utilities** (`utils/`, `custom_requester/`) - Вспомогательные инструменты
-- **Configuration** (`resources/`, `constants.py`) - Конфигурация и константы
-
-### 🚀 Ключевые возможности
-
-- **Полное API тестирование**: Покрытие всех REST endpoints сервиса
-- **Многоуровневая аутентификация**: Тестирование ролевой модели (USER, ADMIN, SUPER_ADMIN)
-- **Управление контентом**: CRUD операции для фильмов, жанров и отзывов
-- **Платежная интеграция**: Тестирование обработки платежей с тестовыми картами
-- **Database Testing**: Прямое тестирование операций с базой данных через модульные хелперы
-- **Модульная архитектура БД**: Разделение DB операций по доменам (users, movies, payments, etc.)
-- **Транзакционное тестирование**: Тестирование операций с балансами и переводами между счетами
-- **Pydantic валидация**: Автоматическая валидация всех API ответов с типизированными моделями
-- **Генерация данных**: Автоматическое создание реалистичных тестовых данных
-- **Параллельное выполнение**: Оптимизированное время выполнения тестов
-
-## Технологический стек
-
-### Core Framework
-- **Python 3.x** - основной язык разработки
-- **pytest 8.3.5** - современный фреймворк тестирования
-- **SQLAlchemy** - ORM для работы с базой данных
-
-### HTTP & API Testing  
-- **requests 2.32.3** - HTTP клиент для API тестирования
-- **pydantic 2.11.7** - валидация и сериализация данных
-
-### Test Data & Utilities
-- **Faker 37.6.0** - генерация реалистичных тестовых данных
-- **python-dotenv 1.1.0** - управление переменными окружения
-
-### Reporting & Execution
-- **pytest-html 4.1.1** - генерация детальных HTML отчетов
-- **pytest-xdist 3.6.1** - параллельное выполнение тестов
-- **pytest-metadata 3.1.1** - метаданные для отчетов
-
-## 📁 Структура проекта
-
+    Suites --> FIX
+    API & E2E --> APIM --> REQ --> CFG
+    DB & E2E --> DBM --> CFG
+    UI --> UIM --> CFG
 ```
+
+### Структура репозитория
+
+```text
 Cinescope/
-├── 🔧 Конфигурация
-│   ├── conftest.py           # Глобальные фикстуры и настройки pytest
-│   ├── constants.py          # Константы проекта (URL, роли, статусы)
-│   ├── pytest.ini           # Конфигурация pytest с маркерами
-│   └── requirement.txt       # Зависимости проекта
-│
-├── 🌐 API Layer
-│   ├── api_manager.py        # Базовый менеджер для всех API операций
-│   ├── auth_api.py          # Аутентификация и авторизация
-│   ├── genres_api.py        # Управление жанрами фильмов
-│   ├── movies_api.py        # CRUD операции с фильмами
-│   ├── payment_api.py       # Обработка платежных операций
-│   ├── reviews_api.py       # Система отзывов и рейтингов
-│   └── user_api.py          # Управление пользователями
-│
-├── 🗄️ Database Layer
-│   ├── db_models/           # ORM модели
-│   │   ├── db_account_transaction_template_model.py  # Модель шаблона транзакций счетов
-│   │   ├── db_genre_model.py    # Модель жанра фильма
-│   │   ├── db_movie_model.py    # Модель фильма с жанрами
-│   │   ├── db_payment_model.py  # Модель платежа за фильм
-│   │   ├── db_review_model.py   # Модель отзыва к фильму
-│   │   └── db_user_model.py     # Модель пользователя с ролями
-│   └── db_requester/        # Работа с БД
-│       ├── db_client.py         # Подключение к базе данных
-│       ├── db_helpers.py        # Главный класс-координатор для всех DB операций
-│       └── db_helpers_modules/  # Модульные хелперы по доменам
-│           ├── __init__.py          # Экспорт всех модульных хелперов
-│           ├── base_db_helper.py    # Базовый класс с общими методами
-│           ├── user_db_helper.py    # Операции с пользователями
-│           ├── movie_db_helper.py   # Операции с фильмами
-│           ├── genre_db_helper.py   # Операции с жанрами
-│           ├── account_db_helper.py # Операции с аккаунтами и транзакциями
-│           ├── review_db_helper.py  # Операции с отзывами
-│           └── payment_db_helper.py # Операции с платежами
-
-├── 📊 Data Models & Entities
-│   ├── entities/            # Бизнес-сущности
-│   │   └── user.py             # Пользовательская сущность
-│   └── models/              # Pydantic модели
-│       ├── auth_model.py       # Модели аутентификации
-│       ├── genre_model.py      # Модели жанров фильмов
-│       ├── movie_model.py      # Модели фильмов и операций с ними
-│       ├── payment_model.py    # Модели платежной системы
-│       ├── review_model.py     # Модели отзывов к фильмам
-│       └── user_model.py       # Пользовательские модели
-│
-├── 🧪 Test Suites
-│   ├── api/                 # API тестирование
-│   │   ├── test_auth_api.py        # Тесты аутентификации
-│   │   ├── test_genres_api.py      # Тесты API жанров
-│   │   ├── test_movies_api.py      # Тесты API фильмов
-│   │   ├── test_payment_api.py     # Тесты платежной системы
-│   │   ├── test_reviews_api.py     # Тесты системы отзывов
-│   │   └── test_user_api.py        # Тесты пользовательского API
-│   ├── db/                  # Database тестирование
-│   │   ├── test_db_accounts_transaction_template.py  # Тесты транзакций и балансов
-│   │   ├── test_db_genres.py       # Тесты операций с БД жанров
-│   │   ├── test_db_movies.py       # Тесты операций с БД фильмов
-│   │   ├── test_db_payments.py     # Тесты операций с БД платежей
-│   │   ├── test_db_reviews.py      # Тесты операций с БД отзывов
-│   │   └── test_db_users.py        # Тесты операций с БД пользователей
-│   └── ui/                  # UI тестирование
-│       ├── elements/        
-│       │   ├── test_buttons.py               # Сценарии кликов и состояний
-│       │   ├── test_checkbox.py              # Проверка дерева чекбоксов
-│       │   ├── test_dynamic_properties.py    # Появление/доступность элементов
-│       │   ├── test_links.py                 # Проверка ссылок
-│       │   ├── test_radio_button.py          # Радиокнопки
-│       │   ├── test_text_box.py              # Текстовые поля
-│       │   ├── test_upload_download.py       # Загрузка/скачивание
-│       │   └── test_webtables.py             # Таблицы
-│       ├── forms/
-│       │   └── test_registration_form.py     # Форма регистрации
-│       ├── widgets/
-│       │   └── test_slider.py                # Слайдер
-│       ├── test_cs_registration.py           # Регистрация через UI
-│       └── test_login_page.py                # Тесты страницы входа
-│
-├── 🔧 Test Fixtures
-│   ├── __init__.py          # Инициализация пакета фикстур
-│   ├── base_fixtures.py     # Базовые фикстуры (HTTP сессии, API менеджеры)
-│   ├── auth_fixtures.py     # Фикстуры аутентификации (пользователи, роли)
-│   ├── db_fixtures.py       # Фикстуры для работы с БД (сессии, хелперы)
-│   ├── genres_fixtures.py   # Фикстуры для тестирования жанров
-│   ├── movies_fixtures.py   # Фикстуры для создания и управления фильмами
-│   ├── payment_fixtures.py  # Фикстуры для тестирования платежной системы
-│   └── reviews_fixtures.py  # Фикстуры для тестирования системы отзывов
-│
-├── 🛠️ Utilities & Helpers
-│   ├── custom_requester/    # HTTP клиент
-│   │   └── custom_requester.py     # Кастомизированный HTTP requester
-│   └── utils/               # Утилиты
-│       ├── data_generator.py       # Генерация тестовых данных
-│       └── tools.py                # Класс Tools: пути артефактов, метки времени
-│
-└── 📋 Resources & Configuration
-    ├── db_creds.py          # Конфигурация подключения к БД
-    ├── test_card_data.py    # Тестовые данные банковских карт
-    └── user_creds.py        # Учетные данные тестовых пользователей
-```
-
-## 🚀 Быстрый старт
-
-### Предварительные требования
-
-- Python 3.8+
-- pip (менеджер пакетов Python)
-- Доступ к тестовой среде API
-- Подключение к тестовой базе данных
-
-### Установка и настройка
-
-1. **Клонирование репозитория**
-   ```bash
-   git clone <repository-url>
-   cd Cinescope
-   ```
-
-2. **Создание виртуального окружения**
-   ```bash
-   python -m venv venv
-   
-   # Windows
-   venv\Scripts\activate
-   
-   # Linux/macOS
-   source venv/bin/activate
-   ```
-
-3. **Установка зависимостей**
-   ```bash
-   pip install -r requirement.txt
-   ```
-
-4. **Настройка переменных окружения**
-   - Создайте файл `.env` в корне проекта
-   - Добавьте необходимые переменные (URL API, данные БД)
-
-### Запуск тестов
-
-#### Все тесты
-```bash
-pytest
-```
-
-#### Тесты по категориям
-```bash
-# API тесты
-pytest tests/api/ -v
-
-# Тесты базы данных  
-pytest tests/db/ -v
-
-# Smoke тесты (быстрые)
-pytest -m smoke
-
-# Регрессионные тесты
-pytest -m regression
-```
-
-#### Параллельное выполнение
-```bash
-# Запуск в 4 потока
-pytest -n 4
-
-# Автоматическое определение количества процессоров
-pytest -n auto
-```
-
-#### Генерация отчетов
-```bash
-# HTML отчет
-pytest --html=reports/report.html --self-contained-html
-
-# Подробный вывод с логами
-pytest -v -s --tb=short
-```
-
-## 🏗️ Архитектура тестирования
-
-### Слои тестирования
-
-#### 1. **API Layer Testing** 
-- **Scope**: REST API endpoints тестирование
-- **Coverage**: Аутентификация, CRUD операции, бизнес-логика
-- **Tools**: requests, pydantic для валидации
-- **Patterns**: Page Object Model для API
-
-#### 2. **Database Testing**
-- **Scope**: Прямое тестирование операций с базой данных через модульные хелперы
-- **Coverage**: CRUD операции, транзакции, целостность данных
-- **Tools**: SQLAlchemy ORM, модульные DB хелперы по доменам
-- **Patterns**: Repository pattern, Domain-driven design, Database fixtures
-- **Architecture**: Модульная структура с разделением по доменам (users, movies, payments, reviews, genres, accounts)
-
-#### 2.1. **Transaction Testing**
-- **Account Balance Operations**: Тестирование операций с балансами счетов
-- **Multi-Account Transfers**: Проверка переводов между несколькими счетами
-- **Transaction Templates**: Использование шаблонов для стандартных операций
-- **Data Integrity**: Контроль целостности данных при транзакциях
-- **Error Handling**: Обработка ошибок и откат транзакций
-
-#### 3. **Integration Testing**
-- **Scope**: Взаимодействие между компонентами системы
-- **Coverage**: API ↔ Database, Authentication flow, Business workflows
-- **Tools**: Комбинация API и DB тестов
-- **Patterns**: End-to-end scenarios
-
-### Модульная архитектура Database Layer
-
-#### Структура DB хелперов
-- **DBHelper** - главный координатор, предоставляющий доступ ко всем доменам хелперам
-- **BaseDBHelper** - базовый класс с общими методами (cleanup, count operations)
-- **Доменные хелперы**:
-  - `UserDBHelper` - операции с пользователями
-  - `MovieDBHelper` - операции с фильмами  
-  - `GenreDBHelper` - операции с жанрами
-  - `PaymentDBHelper` - операции с платежами
-  - `ReviewDBHelper` - операции с отзывами
-  - `AccountDBHelper` - операции с аккаунтами и транзакциями
-
-#### Преимущества модульного подхода
-- **Разделение ответственности**: каждый хелпер отвечает за свой домен
-- **Легкость поддержки**: изменения в одном домене не влияют на другие
-- **Переиспользование**: общие методы вынесены в базовый класс
-- **Читаемость тестов**: `db_helper.users.create_test_user()` вместо `db_helper.create_test_user()`
-
-### Управление тестовыми данными
-
-#### Генерация данных
-- **Faker Integration**: Реалистичные тестовые данные
-- **Custom Generators**: Специализированные генераторы для доменных объектов
-- **Data Templates**: Предопределенные шаблоны для различных сценариев
-
-#### Изоляция тестов
-- **Database Transactions**: Откат изменений после каждого теста
-- **Test Fixtures**: Подготовка и очистка тестового окружения
-- **Parallel Execution**: Безопасное параллельное выполнение
-
-### Система ролей и авторизации
-
-```python
-# Поддерживаемые роли
-USER         # Базовые операции (просмотр, отзывы)
-ADMIN        # Управление контентом (фильмы, жанры)
-SUPER_ADMIN  # Полный доступ (пользователи, система)
-```
-
-### Маркеры тестов
-
-- `@pytest.mark.smoke` - Быстрые критически важные тесты
-- `@pytest.mark.regression` - Полный набор регрессионных тестов  
-- `@pytest.mark.slow` - Длительные тесты (интеграционные)
-- `@pytest.mark.api` - API-специфичные тесты
-- `@pytest.mark.negative` - Тесты негативных сценариев
-
-## 💳 Платежная система
-
-### Тестовые данные карт
-
-Проект включает предопределенные тестовые данные карт в файле `resources/test_card_data.py`:
-
-- Номер карты: `***` (Visa Test Card)
-- Срок действия: `12/25`
-- CVV: `***`
-- Держатель карты: `Test User`
-
-### Особенности тестирования платежей
-
-- ✅ Позитивные сценарии: успешное создание платежа
-- ❌ Негативные сценарии: невалидные карты, неавторизованный доступ, несуществующие фильмы
-- 🔄 Автоматическое пропускание тестов при недоступности внешнего сервиса карт (503 ошибка)
-- 📊 Динамическая генерация сумм платежей для каждого теста
-
-### Интеграция с CI/CD
-
-Проект готов для интеграции с системами непрерывной интеграции:
-
-- **GitHub Actions** - автоматический запуск тестов
-- **Jenkins** - интеграция в корпоративные пайплайны  
-- **Docker** - контейнеризация тестового окружения
-- **Allure** - расширенная отчетность (при необходимости)
-
-## 📊 Отчеты и логирование
-
-Тесты можно запускать с генерацией отчетов:
-
-```bash
-# HTML отчет
-.venv\Scripts\python.exe -m pytest --html=reports/report.html
-
-# JUnit XML отчет
-.venv\Scripts\python.exe -m pytest --junitxml=reports/junit.xml
-
-# Подробный вывод
-.venv\Scripts\python.exe -m pytest -v
-
-# Показать локальные переменные при ошибках
-.venv\Scripts\python.exe -m pytest -l
-```
-
-## 🤝 Участие в разработке
-
-### Требования к коду
-
-- **Python Code Style**: Следование PEP 8 стандартам
-- **Docstrings**: Обязательное документирование всех функций и классов
-- **Type Hints**: Использование аннотаций типов для лучшей читаемости
-- **Error Handling**: Корректная обработка исключений и граничных случаев
-
-### Структура коммитов
-
-```
-feat: добавление новой функциональности
-fix: исправление ошибок
-test: добавление или изменение тестов
-docs: обновление документации
-refactor: рефакторинг кода без изменения функциональности
-style: форматирование кода
-```
-
-### Процесс разработки
-
-1. **Fork** репозитория
-2. **Создание feature branch** из main
-3. **Разработка** с покрытием тестами
-4. **Локальное тестирование** всех изменений
-5. **Pull Request** с подробным описанием изменений
-
-### Добавление новых тестов
-
-При добавлении новых тестов следуйте структуре:
-
-```python
-class TestNewFeature:
-    """
-    Тесты для новой функциональности.
-    
-    Включает проверку:
-    - Позитивных сценариев
-    - Негативных сценариев  
-    - Граничных случаев
-    """
-    
-    def test_positive_scenario(self, fixture_name):
-        """Тест успешного выполнения операции."""
-        # Arrange
-        # Act  
-        # Assert
-        
-    def test_negative_scenario(self, fixture_name):
-        """Тест обработки ошибочных данных."""
-        # Arrange
-        # Act
-        # Assert
-```
-
-## 📝 Стандарты кодирования
-
-### Именование
-
-- **Классы**: PascalCase (`TestMovieAPI`)
-- **Методы**: snake_case (`test_create_movie`)
-- **Константы**: UPPER_SNAKE_CASE (`BASE_URL`)
-- **Переменные**: snake_case (`user_data`)
-
-### Организация импортов
-
-```python
-# Стандартные библиотеки
-import os
-import sys
-from datetime import datetime
-
-# Сторонние библиотеки
-import pytest
-import requests
-from faker import Faker
-
-# Локальные импорты
-from api.api_manager import ApiManager
-from utils.data_generator import DataGenerator
-```
-
-### Документирование
-
-Все публичные методы должны содержать docstring с описанием:
-
-```python
-def create_payment(self, movie_id: int, card_data: dict) -> dict:
-    """
-    Создание платежа за фильм.
-    
-    Args:
-        movie_id (int): Идентификатор фильма
-        card_data (dict): Данные банковской карты
-        
-    Returns:
-        dict: Ответ API с информацией о платеже
-        
-    Raises:
-        PaymentError: При ошибке обработки платежа
-    """
+├── .github/workflows/ci.yml      # CI пайплайн: lint + unit + local Postgres DB + stage E2E
+├── api/                          # API-клиенты сервисов и фасад ApiManager
+├── api_models/                   # Pydantic v2 модели запросов и ответов
+├── custom_requester/             # Базовый HTTP-клиент (логирование, маскировка, Allure)
+├── db_models/                    # SQLAlchemy 2.0 ORM-модели (единый DeclarativeBase)
+├── db_requester/                 # Ленивый Engine и модульные DB-хелперы по доменам
+├── docker/init_db.sql            # DDL-схема БД Cinescope (8 таблиц, Enum, FK) и seed жанров
+├── entities/                     # Бизнес-сущность User (креды + изолированная HTTP-сессия)
+├── fixtures/                     # Модульные фикстуры pytest (auth, db, ui, доменные данные)
+├── resources/                    # Тестовые реквизиты карт и адаптеры учётных данных
+├── tests/
+│   ├── unit/                     # Модульные тесты самого фреймворка (без сети и БД)
+│   ├── api/                      # Контрактные, функциональные и RBAC API-тесты
+│   ├── db/                       # Интеграционные тесты слоя PostgreSQL
+│   ├── e2e/                      # Сквозные тесты консистентности API ↔ PostgreSQL
+│   ├── ui/                       # UI-тесты Cinescope на Playwright
+│   └── demoqa/                   # Отдельный изолированный учебный набор (-m demoqa)
+├── ui_models/                    # Page Object Model веб-интерфейса Cinescope
+├── utils/                        # Генераторы тестовых данных и работа с путями артефактов
+├── config.py                     # Централизованная конфигурация окружений
+├── conftest.py                   # Регистрация плагинов, --seed и авто-маркировка слоёв
+├── docker-compose.yml            # Локальный PostgreSQL 16 для автономного запуска DB-тестов
+├── Dockerfile                    # Контейнер на базе официального образа Playwright Python
+└── pyproject.toml                # Зависимости и настройки pytest / ruff
 ```
 
 ---
 
-<div align="center">
+## Быстрый старт
 
-### 🎬 Cinescope Test Automation Framework
+### 1. Установка окружения
 
-*Создано с ❤️ к автоматизации тестирования*
+```bash
+git clone https://github.com/SufferHuj/Cinescope.git
+cd Cinescope
 
-[![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://python.org)
-[![Pytest](https://img.shields.io/badge/Pytest-8.3.5-green.svg)](https://pytest.org)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+python -m venv .venv
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+# Linux / macOS:
+source .venv/bin/activate
 
-**🚀 Качественное тестирование • 🔧 Надежная автоматизация • 📊 Детальная отчетность**
+pip install -r requirements.txt
+python -m playwright install chromium
+```
 
-</div>
+### 2. Режим А — Автономный запуск (без доступа к внешнему стенду)
+
+Для локальной проверки кода, unit-тестов и всех DB-тестов достаточно Docker:
+
+```bash
+docker compose up -d db
+
+# Linux / macOS:
+ENV=local STAGE_HEALTHCHECK=false pytest -m "unit or db" -n auto -v
+
+# Windows PowerShell:
+$env:ENV="local"; $env:STAGE_HEALTHCHECK="false"; pytest -m "unit or db" -n auto -v
+```
+
+### 3. Режим Б — Полный запуск против Stage-стенда
+
+Скопируйте [`.env.example`](.env.example) в `.env` и укажите учётные данные стенда (`SUPER_ADMIN_*` и `DB_MOVIES_*`):
+
+```bash
+# Все тесты Cinescope (131 тест; учебный набор demoqa исключён по умолчанию)
+pytest -v
+
+# Быстрый кросс-уровневый Smoke-набор
+pytest -m smoke -v
+
+# Параллельный запуск API + API↔DB E2E в 4 потока (~40 сек)
+pytest -m "api or e2e" -n 4 -v
+
+# UI-тесты Cinescope (headless по умолчанию; с окном браузера — добавьте UI_HEADLESS=false)
+pytest -m ui -v
+
+# Повторить прогон с конкретным seed данных из лога
+pytest -m api --seed=482910
+
+# Отдельный запуск изолированного песочного набора demoqa.com
+pytest -m demoqa -v
+```
+
+### 4. Генерация Allure-отчёта и проверка качества кода
+
+```bash
+# Запуск с сохранением результатов Allure
+pytest -m "unit or api or e2e or ui" --alluredir=allure-results
+allure serve allure-results
+
+# Линтинг и проверка форматирования
+ruff check .
+ruff format --check .
+```
+
+---
+
+## Матрица тестового покрытия
+
+| Сервис / Слой | Покрытые эндпоинты и сценарии | Роли / Режимы | Позитив | Негатив / Границы | Кол-во |
+| --- | --- | --- | :---: | :---: | :---: |
+| **Auth API** | `POST /register`, `POST /login` | `GUEST`, `USER` | ✅ | `400`, `401`, `409` (дубликат email, mismatch и слабый пароль) | 8 |
+| **User API** | `GET /user`, `GET /user/{id}`, `POST /user`, `PATCH /user/{id}`, `DELETE /user/{id}` | `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `400`, `403`, `404` (`BUG-01`), пагинация | 11 |
+| **Movies API** | `GET /movies` (фильтры цен/локаций/жанров), `GET /movies/{id}`, `POST`, `PATCH`, `DELETE` | `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `403` RBAC по ролям, `404` | 14 |
+| **Genres API** | `GET /genres`, `GET /genres/{id}`, `POST /genres`, `DELETE /genres/{id}` | `GUEST`, `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `400` (`BUG-04`), `401`, `403` RBAC, `404` | 13 |
+| **Reviews API** | `GET`, `POST`, `PUT /movies/{id}/reviews`, `PATCH .../hide/{uid}`, `PATCH .../show/{uid}` | `GUEST`, `USER`, `SUPER_ADMIN` | ✅ | `400` (`BUG-02`, `BUG-03`), `401`, `404`, `409` | 15 |
+| **Payment API** | `POST /create`, `GET /user`, `GET /user/{id}`, `GET /find-all` | `GUEST`, `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `400` (невалидная карта и пагинация), `401`, `403` (`BUG-05`), `404` | 22 |
+| **PostgreSQL DB** | CRUD, `UNIQUE`, фильтрация, каскады и транзакции (`users`, `movies`, `genres`, `reviews`, `payments`, `accounts`) | `local` Docker / `stage` DB | ✅ | `IntegrityError` дубликата email, нехватка баланса при переводе | 25 |
+| **E2E (API ↔ DB)** | Регистрация (хеш пароля в БД), жизненный цикл фильма, модерация отзыва, запись платежа | `API` + `PostgreSQL` | ✅ | Проверка отсутствия plain-пароля и синхронного удаления | 4 |
+| **Cinescope UI** | Регистрация (+ API verify/cleanup), логин, навигация форм, каталог и карточка фильма | Headless Chromium (`data-qa-id`) | ✅ | Неверный пароль сохраняет гостевую сессию | 6 |
+| **Framework Unit** | Маскировка секретов, `CustomRequester`, Pydantic-валидаторы, сложность паролей, health-check | Offline (`pytest-mock`) | ✅ | `ValidationError`, `UnexpectedStatusCodeError`, `ConnectionError` | 13 |
+
+---
+
+## Найденные дефекты стенда (зафиксированы через `xfail(strict=True)`)
+
+Все обнаруженные на стенде расхождения с REST/бизнес-контрактом оформлены строгими тестами с `strict=True`: как только баг будет исправлен на бэкенде, тест перейдёт в `XPASS` и сигнализирует в CI о необходимости снять маркер.
+
+| ID | Компонент | Ожидаемое поведение | Фактическое поведение на стенде | Автотест |
+| --- | --- | --- | --- | --- |
+| **BUG-01** | `User API` | `GET /user/{uuid}` несуществующего пользователя возвращает `404 Not Found` | Возвращает `200 OK` с пустым телом `{}` | `TestUserAPI::test_get_user_not_found` |
+| **BUG-02** | `Reviews API` | `POST /movies/{id}/reviews` отклоняет рейтинг вне диапазона `1..5` кодом `400 Bad Request` | Принимает `rating: 0` и `rating: 7` с кодом `201 Created` | `TestReviewsAPI::test_create_review_rating_out_of_range` |
+| **BUG-03** | `Reviews API` | `POST /movies/{id}/reviews` отклоняет пустой текст отзыва (`""`) кодом `400 Bad Request` | Сохраняет отзыв с пустым текстом (`201 Created`) | `TestReviewsAPI::test_create_review_empty_text` |
+| **BUG-04** | `Genres API` | `POST /genres` с `{"name": ""}` возвращает ошибку валидации `400 Bad Request` | Пустое имя не валидируется; возвращает `409 Conflict` из-за ранее созданной пустой записи в БД | `TestGenresAPI::test_create_genre_empty_name` |
+| **BUG-05** | `Payment API` | `GET /user` возвращает `200 OK` для всех авторизованных ролей (`USER`, `ADMIN`, `SUPER_ADMIN`) | Для `USER` и `SUPER_ADMIN` — `200 OK`, но для роли `ADMIN` возвращает `403 Forbidden` | `TestPaymentAPI::test_get_user_payments_success[admin]` |
+
+---
+
+## Лицензия
+
+Проект распространяется под лицензией [MIT](LICENSE).

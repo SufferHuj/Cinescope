@@ -1,76 +1,47 @@
-from pydantic import BaseModel, Field, field_validator, ConfigDict
-from typing import Optional, List
-import datetime
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from api_models.auth_model import ErrorResponse
 
 
 class CreatePaymentResponse(BaseModel):
-    """ Модель ответа при создании платежа """
-    
-    status: str = Field(description="Статус платежа (SUCCESS, FAILED, PENDING)")
-    id: Optional[str] = Field(default=None, description="Уникальный идентификатор платежа")
-    amount: Optional[int] = Field(default=None, description="Сумма платежа")
-    movieId: Optional[int] = Field(default=None, description="Идентификатор фильма")
-    userId: Optional[str] = Field(default=None, description="Идентификатор пользователя")
-    createdAt: Optional[str] = Field(default=None, description="Дата и время создания платежа в формате ISO8601")
+    """Модель ответа при создании платежа."""
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    @field_validator("createdAt")
-    def validate_created_at(cls, value: str) -> str:
-        """ Валидатор для поля createdAt. Проверяет, что дата создания соответствует формату ISO8601 """
-        if value is not None:
-            try:
-                datetime.datetime.fromisoformat(value)
-            except ValueError:
-                raise ValueError("Некорректный формат даты и времени. Ожидается ISO8601")
-        return value
+    status: str = Field(description="Статус платежа (SUCCESS, INVALID_CARD, ERROR)")
+    id: str | int | None = Field(default=None, description="Уникальный идентификатор платежа")
+    amount: int | None = Field(default=None, description="Сумма платежа")
+    movieId: int | None = Field(default=None, description="Идентификатор фильма")
+    userId: str | None = Field(default=None, description="Идентификатор пользователя")
+    createdAt: datetime | None = Field(default=None, description="Дата создания платежа (ISO 8601)")
 
 
 class PaymentInfo(BaseModel):
-    """ Модель информации о платеже """
-    
-    id: int = Field(description="Уникальный идентификатор платежа")
+    """Модель информации о платеже."""
+
+    id: int = Field(gt=0, description="Уникальный идентификатор платежа")
     status: str = Field(description="Статус платежа")
     amount: int = Field(gt=0, description="Сумма платежа")
     total: int = Field(gt=0, description="Общая сумма платежа")
     movieId: int = Field(gt=0, description="Идентификатор фильма")
-    userId: str = Field(description="Идентификатор пользователя")
-    createdAt: str = Field(description="Дата и время создания платежа в формате ISO8601")
-    movie: Optional[dict] = Field(default=None, description="Информация о фильме")
-    user: Optional[dict] = Field(default=None, description="Информация о пользователе")
-
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    @field_validator("createdAt")
-    def validate_created_at(cls, value: str) -> str:
-        """ Валидатор для поля createdAt. Проверяет, что дата создания соответствует формату ISO8601 """
-        if value is not None:
-            try:
-                datetime.datetime.fromisoformat(value)
-            except ValueError:
-                raise ValueError("Некорректный формат даты и времени. Ожидается ISO8601")
-        return value
+    userId: str = Field(min_length=1, description="Идентификатор пользователя")
+    createdAt: datetime = Field(description="Дата и время создания платежа (ISO 8601)")
+    movie: dict[str, Any] | None = Field(default=None, description="Информация о фильме")
+    user: dict[str, Any] | None = Field(default=None, description="Информация о пользователе")
 
 
 class GetAllPaymentsResponse(BaseModel):
-    """ Модель ответа при получении всех платежей с пагинацией """
-    
-    payments: List[PaymentInfo] = Field(description="Список платежей на текущей странице")
+    """Модель ответа при получении всех платежей с пагинацией."""
+
+    payments: list[PaymentInfo] = Field(description="Список платежей на текущей странице")
     count: int = Field(ge=0, description="Общее количество платежей")
     page: int = Field(ge=1, description="Номер текущей страницы")
     pageSize: int = Field(ge=1, description="Размер страницы")
-    pageCount: int = Field(ge=1, description="Общее количество страниц")
-
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    pageCount: int = Field(ge=0, description="Общее количество страниц")
 
 
-class PaymentErrorResponse(BaseModel):
-    """ Модель ответа при возникновении ошибки в платежной системе """
-    
-    error: Optional[str] = Field(default=None, description="Тип ошибки")
-    message: Optional[str] = Field(default=None, description="Сообщение об ошибке")
-    statusCode: Optional[int] = Field(default=None, description="HTTP статус код")
-    details: Optional[dict] = Field(default=None, description="Дополнительные детали ошибки")
+class PaymentErrorResponse(ErrorResponse):
+    """Модель ответа при ошибке в платёжной системе."""
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-    
+    details: dict[str, Any] | None = Field(default=None, description="Дополнительные детали ошибки")

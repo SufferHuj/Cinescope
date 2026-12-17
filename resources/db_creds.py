@@ -1,14 +1,11 @@
-import os
-from dotenv import load_dotenv
-
-load_dotenv()
+from config import settings
 
 
 class MoviesDbCreds:
-    """ Учетные данные для подключения к БД """
-    
-    HOST = os.getenv('DB_MOVIES_HOST')  # Хост базы данных
-    PORT = os.getenv('DB_MOVIES_PORT')  # Порт базы данных
-    DATABASE_NAME = os.getenv('DB_MOVIES_NAME')  # Имя базы данных
-    USERNAME = os.getenv('DB_MOVIES_USERNAME')  # Имя пользователя БД
-    PASSWORD = os.getenv('DB_MOVIES_PASSWORD')  # Пароль пользователя БД
+    """Учётные данные для подключения к активной БД PostgreSQL (stage или local)."""
+
+    HOST = settings.active_db_host
+    PORT = settings.active_db_port
+    DATABASE_NAME = settings.active_db_name
+    USERNAME = settings.active_db_username
+    PASSWORD = settings.active_db_password

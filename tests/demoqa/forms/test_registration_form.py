@@ -1,6 +1,9 @@
-from playwright.sync_api import Page, expect
-from utils.tools import Tools
 from datetime import datetime
+
+from playwright.sync_api import Page, expect
+
+from utils.tools import Tools
+
 
 def test_registration_form(page: Page):
     """Тест проверяет работу формы регистрации"""
@@ -9,7 +12,7 @@ def test_registration_form(page: Page):
 
     expect(page.locator(".practice-form-wrapper")).to_be_visible()
     expect(page.get_by_role("heading", name="Practice Form", exact=True)).to_be_visible()
-    
+
     # First Name
     page.locator("#firstName").type("Ivan")
     # Last Name
@@ -27,7 +30,7 @@ def test_registration_form(page: Page):
     # Mobile Number
     page.get_by_placeholder("Mobile Number").fill("1234567890")
 
-    # Date of Birth 
+    # Date of Birth
     value = page.get_attribute("#dateOfBirthInput", "value")
     today_str = datetime.today().strftime("%d %b %Y")
     assert value == today_str

@@ -1,5 +1,7 @@
 from pathlib import Path
+
 from playwright.sync_api import Page, expect
+
 from utils.tools import Tools
 
 
@@ -32,4 +34,3 @@ def test_upload_file(page: Page):
     expect(page.locator("#uploadedFilePath")).to_contain_text("sample_upload.txt")
 
     page.screenshot(path="screenshots/test_upload_download.png")
-    
