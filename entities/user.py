@@ -2,20 +2,23 @@ from api.api_manager import ApiManager
 
 
 class User:
-    """ Класс для представления пользователя в тестах.
-    Инкапсулирует данные пользователя и предоставляет удобный интерфейс
-    для работы с API через менеджер API """
+    """Бизнес-сущность пользователя в тестах, инкапсулирующая креды и API-клиент."""
 
-    def __init__(self, email: str, password: str, roles: list, api_manager: ApiManager):
-        """ Инициализация пользователя """
-
+    def __init__(
+        self,
+        email: str,
+        password: str,
+        roles: list[str],
+        api_manager: ApiManager,
+        user_id: str | None = None,
+    ) -> None:
         self.email = email
         self.password = password
         self.roles = roles
         self.api = api_manager
+        self.id = user_id
 
-    @property  # декоратор @property делает метод creds доступным как атрибут
-    def creds(self):
-        """ Возвращает учетные данные пользователя в виде кортежа. Returns: tuple (email, password) для аутентификации """
-        
+    @property
+    def creds(self) -> tuple[str, str]:
+        """Возвращает учётные данные пользователя в виде кортежа (email, password)."""
         return self.email, self.password

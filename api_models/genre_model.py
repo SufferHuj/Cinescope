@@ -11,9 +11,7 @@ class CreateGenreResponse(BaseModel):
 
 
 class GetGenreResponse(BaseModel):
-    """ Модель ответа при получении информации о жанре """
-    
-    id: int = Field(description="Уникальный идентификатор жанра")
-    name: str = Field(min_length=1, max_length=100, description="Название жанра")
+    """Модель ответа при получении информации о жанре."""
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    id: int = Field(description="Уникальный идентификатор жанра")
+    name: str = Field(max_length=100, description="Название жанра")

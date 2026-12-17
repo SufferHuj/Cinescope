@@ -20,7 +20,7 @@ class CreateReviewResponse(BaseModel):
 class GetReviewResponse(BaseModel):
     """ Модель ответа при получении отзыва к фильму """
     
-    userId: int = Field(..., description="ID пользователя, создавшего отзыв")
+    userId: str = Field(..., description="ID пользователя, создавшего отзыв")
     rating: int = Field(..., ge=1, le=5, description="Рейтинг фильма")
     text: str = Field(..., description="Текст отзыва")
     movieId: Optional[int] = Field(None, description="ID фильма")

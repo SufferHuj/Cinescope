@@ -4,8 +4,8 @@ from typing import Optional, List, Union
 import datetime
 
 
-class TestUserData(BaseModel):
-    """ Модель данных для тестирования пользователей """
+class RegisterUserRequest(BaseModel):
+    """Модель данных для регистрации/создания пользователя."""
     
     email: str = Field(pattern="@")  # Email с базовой валидацией
     fullName: str  # Полное имя пользователя

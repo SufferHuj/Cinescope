@@ -1,3 +1,5 @@
+from collections.abc import Callable, Generator
+
 import pytest
 import requests
 
@@ -7,42 +9,39 @@ from custom_requester.custom_requester import CustomRequester
 
 
 @pytest.fixture(scope="session")
-def requester():
-    """Фикстура для создания экземпляра CustomRequester"""
-
-    session = requests.Session()
-    return CustomRequester(session=session, base_url=BASE_URL)
+def requester() -> Generator[CustomRequester, None, None]:
+    """Фикстура для создания базового экземпляра CustomRequester."""
+    http_session = requests.Session()
+    yield CustomRequester(session=http_session, base_url=BASE_URL)
+    http_session.close()
 
 
 @pytest.fixture(scope="session")
-def session():
-    """Фикстура для создания HTTP-сессии"""
-
+def session() -> Generator[requests.Session, None, None]:
+    """Фикстура для создания неавторизованной HTTP-сессии."""
     http_session = requests.Session()
     yield http_session
     http_session.close()
 
 
 @pytest.fixture(scope="session")
-def api_manager(session):
-    """Фикстура для создания экземпляра ApiManager"""
-
+def api_manager(session: requests.Session) -> ApiManager:
+    """Неавторизованный ApiManager. Не должен мутироваться токенами авторизации."""
     return ApiManager(session)
 
 
-@pytest.fixture()
-def user_session():
-    """Фикстура на создание сессии юзера"""
-    
-    user_pool = []
+@pytest.fixture(scope="function")
+def user_session() -> Generator[Callable[[], ApiManager], None, None]:
+    """Фабрика изолированных HTTP-сессий для пользователей в рамках теста."""
+    user_pool: list[ApiManager] = []
 
-    def _create_user_session():
-        session = requests.Session()
-        user_session = ApiManager(session)
-        user_pool.append(user_session)
-        return user_session
+    def _create_user_session() -> ApiManager:
+        http_session = requests.Session()
+        manager = ApiManager(http_session)
+        user_pool.append(manager)
+        return manager
 
     yield _create_user_session
 
-    for user in user_pool:
-        user.close_session()
+    for manager in user_pool:
+        manager.close_session()

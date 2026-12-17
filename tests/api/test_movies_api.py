@@ -1,155 +1,126 @@
 import pytest
-from api_models.movie_model import MovieData, CreateMovieResponse, GetMovieResponse, GetMoviesResponse, DeleteMovieResponse, MovieFilterParams, MovieErrorResponse
+
+from api_models.movie_model import (
+    CreateMovieResponse,
+    GetMovieResponse,
+    GetMoviesResponse,
+    MovieData,
+    MovieErrorResponse,
+    MovieFilterParams,
+)
 
 
 class TestMovieAPI:
-    """ Класс тестов для API фильмов """
+    """Класс тестов для API фильмов."""
 
     # Тесты для GET /movies
-    def test_get_all_movies(self, common_user, movie_data):
-        """ Получение полного списка фильмов без фильтров """
+    def test_get_all_movies(self, common_user):
+        """Получение полного списка фильмов без фильтров."""
+        response = common_user.api.movies_api.get_movies(expected_status=200)
+        movies_response = GetMoviesResponse(**response.json())
 
-        response = common_user.api.movies_api.get_movies(movie_data)
-        response_data = response.json()
-
-        movies_response = GetMoviesResponse(**response_data)
-        
-        assert movies_response.movies is not None, "Список фильмов не должен быть None"
-        
-        # Проверяем структуру каждого фильма в списке
-        for movie in movies_response.movies:
-            assert isinstance(movie, GetMovieResponse), "Каждый элемент должен соответствовать модели GetMovieResponse"
-            assert movie.id is not None, "ID фильма не должен быть None"
-            assert movie.name is not None, "Название фильма не должно быть None"
-            assert movie.price is not None, "Цена фильма не должна быть None"
-            assert movie.genreId is not None, "ID жанра не должен быть None"
+        assert isinstance(movies_response.movies, list), "Список фильмов должен быть списком"
+        assert movies_response.movies, "Список фильмов не должен быть пустым"
 
     @pytest.mark.parametrize(
-        "min_price, max_price, location, genre_id", [
+        "min_price, max_price, location, genre_id",
+        [
             (1, 10, "MSK", 1),
             (11, 99, "SPB", 2),
-            (100, 1000, "MSK", 3)],
-        ids=["test_1", "test_2", "test_3"]
+            (100, 1000, "MSK", 3),
+        ],
+        ids=["low_price_msk", "mid_price_spb", "high_price_msk"],
     )
     def test_filter_movies_by_price(self, common_user, min_price, max_price, location, genre_id):
-        """ Фильтрация фильмов по minPrice и maxPrice """
-
+        """Фильтрация фильмов по minPrice, maxPrice, локации и жанру."""
         filter_params = MovieFilterParams(
             minPrice=min_price,
             maxPrice=max_price,
-            locations=location,  # Передаем строку, а не список
-            genreId=genre_id
+            locations=location,
+            genreId=genre_id,
         )
 
-        response = common_user.api.movies_api.get_movies(params=filter_params.model_dump(exclude_none=True), expected_status=200)
-        response_data = response.json()
+        response = common_user.api.movies_api.get_movies(
+            params=filter_params.model_dump(exclude_none=True),
+            expected_status=200,
+        )
+        movies_response = GetMoviesResponse(**response.json())
 
-        movies_response = GetMoviesResponse(**response_data)
-        
-        assert movies_response.movies is not None, "Список фильмов не должен быть None"
-
-        if not movies_response.movies:
-            print(f"Нет фильмов в диапазоне цен [{min_price}, {max_price}], тест пропущен для проверки цен.")
-        
         for movie in movies_response.movies:
-            assert isinstance(movie, GetMovieResponse), "Каждый элемент должен соответствовать модели GetMovieResponse"
-            assert min_price <= movie.price <= max_price, \
-                (f"Цена фильма {movie.price} (ID: {movie.id}) "
-                 f"выходит за пределы диапазона [{min_price}, {max_price}]")
-            assert movie.id is not None, "ID фильма не должен быть None"
-            assert movie.name is not None, "Название фильма не должно быть None"
+            assert min_price <= movie.price <= max_price, (
+                f"Цена фильма {movie.price} (ID: {movie.id}) выходит за пределы диапазона [{min_price}, {max_price}]"
+            )
+            assert movie.location == location, f"Ожидалась локация {location}, получена {movie.location}"
+            assert movie.genreId == genre_id, f"Ожидался жанр {genre_id}, получен {movie.genreId}"
 
     # ТЕСТЫ ДЛЯ GET /movies/{id}
     def test_get_one_movie_by_id(self, create_movie, common_user):
-        """ Успешное получение фильма по id для пользователя USER """
+        """Успешное получение фильма по ID для пользователя USER."""
+        response = common_user.api.movies_api.get_movie(create_movie, expected_status=200)
+        movie_response = GetMovieResponse(**response.json())
 
-        response = common_user.api.movies_api.get_movie(create_movie)
-        response_data = response.json()
-
-        movie_response = GetMovieResponse(**response_data)
-        
         assert movie_response.id == create_movie, "ID фильма не совпадает с запрошенным"
-        assert movie_response.id is not None, "ID фильма не должен быть None"
 
     # Тесты для POST /movies
     def test_create_movie_valid_data(self, movie_data, super_admin):
-        """ Успешное создание фильма с валидными данными (SUPER_ADMIN) """
-
+        """Успешное создание фильма с валидными данными (SUPER_ADMIN)."""
         movie_input = MovieData(**movie_data)
 
         response = super_admin.api.movies_api.create_movie(
             movie_data=movie_input.model_dump(exclude_none=True),
-            expected_status=201
+            expected_status=201,
         )
-        response_data = response.json()
+        create_response = CreateMovieResponse(**response.json())
 
-        create_response = CreateMovieResponse(**response_data)
-        
-        assert create_response.id is not None, "ID не должен быть None в ответе на создание фильма"
-        assert create_response.name == movie_input.name, "Имя фильма не совпадает с отправленным"
-        assert create_response.description == movie_input.description, "Описание фильма не совпадает"
-        assert create_response.price == movie_input.price, "Цена фильма не совпадает"
-        assert create_response.genreId == movie_input.genreId, "ID жанра не совпадает"
+        try:
+            assert create_response.id > 0, "ID фильма должен быть положительным"
+            assert create_response.name == movie_input.name, "Название фильма не совпадает с отправленным"
+            assert create_response.description == movie_input.description, "Описание фильма не совпадает"
+            assert create_response.price == movie_input.price, "Цена фильма не совпадает"
+            assert create_response.genreId == movie_input.genreId, "ID жанра не совпадает"
+        finally:
+            super_admin.api.movies_api.delete_movie(create_response.id, expected_status=[200, 404])
 
-    # Тест для DELETE movies/{id}
+    # Тест для DELETE /movies/{id}
     def test_delete_movie_success(self, create_movie, super_admin):
-        """ Успешное удаление фильма с валидным ID """
-
-        # ID фильма из фикстуры
+        """Успешное удаление фильма с валидным ID и проверка 404 после удаления."""
         movie_id_to_delete = create_movie
 
         response = super_admin.api.movies_api.delete_movie(
             movie_id=movie_id_to_delete,
-            expected_status=200
+            expected_status=200,
         )
-        
-        try:
-            response_data = response.json()
-            delete_response = DeleteMovieResponse(**response_data)
-            assert delete_response.success is True, "Удаление должно быть успешным"
-            assert delete_response.deletedMovieId == movie_id_to_delete, "ID удаленного фильма должен совпадать"
-        except Exception:
-            # Если API не возвращает JSON или структурированный ответ, пропускаем валидацию
-            pass
+        deleted_movie = GetMovieResponse(**response.json())
+        assert deleted_movie.id == movie_id_to_delete, "ID удалённого фильма не совпадает"
 
-        with pytest.raises(ValueError) as ex:
-            super_admin.api.movies_api.get_movie(
-                movie_id=movie_id_to_delete
-            )
-        assert "Unexpected status code: 404" in str(ex.value), \
-            "Ожидалась ошибка ValueError со статусом 404 при попытке GET удаленного фильма."
+        super_admin.api.movies_api.get_movie(movie_id=movie_id_to_delete, expected_status=404)
 
     # НЕГАТИВНЫЕ ТЕСТЫ
-    # POST /movies
     @pytest.mark.negative
     def test_create_movie_with_invalid_user(self, movie_data, common_user):
-        """ Проверка создания фильма под ролью USER """
-
+        """Проверка запрета создания фильма под ролью USER."""
         movie_input = MovieData(**movie_data)
 
         response = common_user.api.movies_api.create_movie(
-            movie_data=movie_input.model_dump(),
-            expected_status=403
+            movie_data=movie_input.model_dump(exclude_none=True),
+            expected_status=403,
         )
-        
-        try:
-            response_data = response.json()
-            error_response = MovieErrorResponse(**response_data)
-            assert error_response.statusCode == 403, "Код ошибки должен быть 403"
-            assert error_response.error is not None, "Сообщение об ошибке не должно быть None"
-        except Exception:
-            # Если API не возвращает структурированную ошибку, пропускаем валидацию
-            pass
+        error_response = MovieErrorResponse(**response.json())
 
-    # DELETE /movies/{id}
+        assert error_response.statusCode == 403, "Код ошибки должен быть 403"
+        assert error_response.error == "Forbidden", "Ошибка должна быть 'Forbidden'"
+
     @pytest.mark.negative
-    @pytest.mark.parametrize('general_user,expected_code', [
-        ("super_admin", 200),
-        ("admin", 403),
-        ('common_user', 403)],
-                             indirect=['general_user'],
-                             ids=["super_admin", "admin", "common_user"])
+    @pytest.mark.parametrize(
+        "general_user,expected_code",
+        [
+            ("super_admin", 200),
+            ("admin", 403),
+            ("common_user", 403),
+        ],
+        indirect=["general_user"],
+        ids=["super_admin", "admin", "common_user"],
+    )
     def test_delete_movie_by_user_role(self, general_user, create_movie, expected_code):
-        """ Проверка прав доступа на удаление фильмов для разных ролей пользователей """
-
+        """Проверка прав доступа на удаление фильмов для разных ролей пользователей."""
         general_user.api.movies_api.delete_movie(create_movie, expected_status=expected_code)
