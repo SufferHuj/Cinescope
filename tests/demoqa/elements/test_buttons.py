@@ -3,7 +3,7 @@ from playwright.sync_api import Page, expect
 
 def test_buttons(page: Page):
     """Тест работы с кнопками на странице Buttons"""
-    
+
     page.goto("https://demoqa.com/buttons")
 
     page.get_by_role("button", name="Double Click Me").dblclick()

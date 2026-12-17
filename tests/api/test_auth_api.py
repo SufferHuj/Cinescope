@@ -1,3 +1,4 @@
+import allure
 import pytest
 
 from api.api_manager import ApiManager
@@ -6,6 +7,8 @@ from entities.user import User
 from utils.data_generator import DataGenerator
 
 
+@allure.epic("Cinescope API")
+@allure.feature("Auth API")
 class TestAuthAPI:
     """Класс тестов для API аутентификации."""
 
@@ -23,6 +26,7 @@ class TestAuthAPI:
         finally:
             super_admin.api.user_api.clean_up_user(response_data.id)
 
+    @pytest.mark.smoke
     def test_register_and_login_user(self, api_manager: ApiManager, registered_user):
         """Тест на регистрацию и авторизацию пользователя."""
         login_data = {

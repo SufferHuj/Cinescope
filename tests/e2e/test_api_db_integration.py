@@ -1,5 +1,6 @@
 """Сквозные интеграционные тесты API ↔ PostgreSQL."""
 
+import allure
 import pytest
 
 from api.api_manager import ApiManager
@@ -10,10 +11,13 @@ from db_requester.db_helpers import DBHelper
 from entities.user import User
 
 
+@allure.epic("Cinescope E2E")
+@allure.feature("API <-> PostgreSQL Consistency")
 @pytest.mark.e2e
 class TestApiDbIntegration:
     """Проверка консистентности состояния PostgreSQL после операций через REST API."""
 
+    @pytest.mark.smoke
     def test_register_user_persists_hashed_password_in_db(
         self,
         api_manager: ApiManager,

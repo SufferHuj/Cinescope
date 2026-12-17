@@ -1,3 +1,4 @@
+import allure
 import pytest
 
 from api_models.movie_model import (
@@ -10,10 +11,13 @@ from api_models.movie_model import (
 )
 
 
+@allure.epic("Cinescope API")
+@allure.feature("Movies API")
 class TestMovieAPI:
     """Класс тестов для API фильмов."""
 
     # Тесты для GET /movies
+    @pytest.mark.smoke
     def test_get_all_movies(self, common_user):
         """Получение полного списка фильмов без фильтров."""
         response = common_user.api.movies_api.get_movies(expected_status=200)
@@ -62,6 +66,7 @@ class TestMovieAPI:
         assert movie_response.id == create_movie, "ID фильма не совпадает с запрошенным"
 
     # Тесты для POST /movies
+    @pytest.mark.smoke
     def test_create_movie_valid_data(self, movie_data, super_admin):
         """Успешное создание фильма с валидными данными (SUPER_ADMIN)."""
         movie_input = MovieData(**movie_data)

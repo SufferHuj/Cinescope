@@ -1,12 +1,16 @@
+import allure
 import pytest
 from sqlalchemy.exc import IntegrityError
 
 from utils.data_generator import DataGenerator, faker
 
 
+@allure.epic("Cinescope Database")
+@allure.feature("Users Table")
 class TestDBUsers:
     """Тесты для работы с таблицей пользователей (users) в PostgreSQL."""
 
+    @pytest.mark.smoke
     def test_user_crud_operations(self, db_helper):
         """Тест базовых CRUD операций с пользователями."""
         user_data = DataGenerator.generate_user_data()

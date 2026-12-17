@@ -1,3 +1,4 @@
+import allure
 import pytest
 
 from api.api_manager import ApiManager
@@ -12,11 +13,14 @@ from resources.test_card_data import PaymentCardData
 from utils.data_generator import faker as global_faker
 
 
+@allure.epic("Cinescope API")
+@allure.feature("Payment API")
 class TestPaymentAPI:
     """Класс тестов для API платежей."""
 
     # ПОЗИТИВНЫЕ ТЕСТЫ
     # POST /create
+    @pytest.mark.smoke
     def test_create_payment_success_with_correct_data(self, common_user, payment_request_data):
         """Проверка успешного создания платежа с валидной тестовой картой."""
         response = common_user.api.payment_api.create_payment(

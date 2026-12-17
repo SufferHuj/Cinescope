@@ -1,5 +1,6 @@
 import random
 
+import allure
 import pytest
 
 from api.api_manager import ApiManager
@@ -7,10 +8,13 @@ from api_models.auth_model import ErrorResponse
 from api_models.genre_model import CreateGenreResponse, GetGenreResponse
 
 
+@allure.epic("Cinescope API")
+@allure.feature("Genres API")
 class TestGenresAPI:
     """Тесты для API жанров с проверкой CRUD операций и прав доступа."""
 
     # ТЕСТЫ ДЛЯ GET /genres
+    @pytest.mark.smoke
     def test_get_all_genres_success(self, api_manager: ApiManager):
         """Успешное получение списка всех жанров (PUBLIC доступ)."""
         response = api_manager.genres_api.get_genres(expected_status=200)
@@ -83,7 +87,10 @@ class TestGenresAPI:
     @pytest.mark.negative
     @pytest.mark.xfail(
         strict=True,
-        reason="BUG-04: POST /genres не валидирует пустое поле name (возвращает 409 Conflict из-за существующей пустой записи вместо 400 Bad Request)",
+        reason=(
+            "BUG-04: POST /genres не валидирует пустое поле name "
+            "(возвращает 409 Conflict из-за существующей пустой записи вместо 400 Bad Request)"
+        ),
     )
     def test_create_genre_empty_name(self, super_admin):
         """Проверка отклонения создания жанра с пустым названием (400 Bad Request)."""

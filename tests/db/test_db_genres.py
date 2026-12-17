@@ -1,6 +1,10 @@
+import allure
+
 from utils.data_generator import faker
 
 
+@allure.epic("Cinescope Database")
+@allure.feature("Genres Table")
 class TestDBGenres:
     """Класс тестов для работы с таблицей жанров (genres) в PostgreSQL."""
 

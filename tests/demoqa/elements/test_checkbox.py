@@ -16,6 +16,7 @@ def test_checkbox_visibility(page: Page):
 
     page.screenshot(path="screenshots/test_checkbox_1.png")
 
+
 def test_checkbox_select_all(page: Page):
     """Тест выбора всех чекбоксов"""
 
@@ -24,10 +25,23 @@ def test_checkbox_select_all(page: Page):
     page.locator("span.rct-title").filter(has_text="Home").click()
 
     expected = [
-        "home", "desktop", "notes", "commands",
-        "documents", "workspace", "react", "angular", "veu",
-        "office", "public", "private", "classified", "general",
-        "downloads", "wordFile", "excelFile"
+        "home",
+        "desktop",
+        "notes",
+        "commands",
+        "documents",
+        "workspace",
+        "react",
+        "angular",
+        "veu",
+        "office",
+        "public",
+        "private",
+        "classified",
+        "general",
+        "downloads",
+        "wordFile",
+        "excelFile",
     ]
 
     expect(page.locator("#result")).to_be_visible()
@@ -35,6 +49,7 @@ def test_checkbox_select_all(page: Page):
     expect(result_items).to_have_text(expected)
 
     page.screenshot(path="screenshots/test_checkbox_2.png")
+
 
 def test_checkbox_select_desktop(page: Page):
     """Тест выбора чекбоксов через Expand all"""
@@ -56,22 +71,18 @@ def test_checkbox_select_downloads_word(page: Page):
     """Тест выбора чекбокса Word File.doc через тогглы"""
 
     page.goto("https://demoqa.com/checkbox")
+
     # Вспомогательная функция: раскрыть узел дерева по заголовку
     def toggle(title: str):
-        label = page.locator("label").filter(
-            has=page.locator("span.rct-title", has_text=title)
-        )
-        label.locator(
-            "xpath=preceding-sibling::button[contains(@class,'rct-collapse')]"
-        ).click()
+        label = page.locator("label").filter(has=page.locator("span.rct-title", has_text=title))
+        label.locator("xpath=preceding-sibling::button[contains(@class,'rct-collapse')]").click()
 
     # Раскрываем нужные узлы
     toggle("Home")
     toggle("Downloads")
 
     page.locator("span.rct-title").filter(has_text="Word File.doc").click()
-    
+
     expect(page.locator("#result")).to_contain_text("wordFile")
 
     page.screenshot(path="screenshots/test_checkbox_4.png")
-    

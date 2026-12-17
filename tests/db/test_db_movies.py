@@ -1,6 +1,11 @@
+import allure
+import pytest
+
 from utils.data_generator import faker
 
 
+@allure.epic("Cinescope Database")
+@allure.feature("Movies Table")
 class TestDBMovies:
     """Класс тестов для работы с таблицей фильмов (movies) в PostgreSQL."""
 
@@ -15,6 +20,7 @@ class TestDBMovies:
         finally:
             db_helper.cleanup_test_data([created_movie])
 
+    @pytest.mark.smoke
     def test_movie_crud_operations(self, db_helper, movie_test_data):
         """Тест CRUD операций с фильмами."""
         created_movie = db_helper.movies.create_test_movie(movie_test_data)

@@ -1,8 +1,11 @@
+import allure
 import pytest
 
 from utils.data_generator import faker
 
 
+@allure.epic("Cinescope Database")
+@allure.feature("Accounts Transaction Template")
 class TestDBAccountsTransactionTemplate:
     """Класс тестов для работы с таблицей счетов (accounts_transaction_template)."""
 

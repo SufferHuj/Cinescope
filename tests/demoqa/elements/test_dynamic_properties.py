@@ -9,7 +9,7 @@ def test_dynamic_properties(page: Page):
     expect(page.get_by_role("heading", name="Dynamic Properties")).to_be_visible()
     expect(page.locator("#enableAfter")).to_be_enabled(timeout=10000)
 
-    page.wait_for_selector("#visibleAfter", state="visible")  
+    page.wait_for_selector("#visibleAfter", state="visible")
 
     expect(page.locator("#visibleAfter")).to_be_visible()
     expect(page.get_by_role("button", name="Visible After 5 Seconds")).to_be_visible()

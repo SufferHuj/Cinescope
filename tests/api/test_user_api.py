@@ -1,3 +1,4 @@
+import allure
 import pytest
 
 from api_models.auth_model import ErrorResponse
@@ -10,6 +11,8 @@ from api_models.user_model import (
 from utils.data_generator import DataGenerator
 
 
+@allure.epic("Cinescope API")
+@allure.feature("User API")
 class TestUserAPI:
     """Класс тестов для API пользователей."""
 
@@ -60,6 +63,7 @@ class TestUserAPI:
         finally:
             super_admin.api.user_api.clean_up_user(created_user_data.id)
 
+    @pytest.mark.smoke
     def test_get_users_success(self, super_admin):
         """Успешное получение списка пользователей."""
         response = super_admin.api.user_api.get_users()

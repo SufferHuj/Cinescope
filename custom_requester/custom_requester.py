@@ -3,6 +3,7 @@ import logging
 import os
 from typing import Any
 
+import allure
 import requests
 from pydantic import BaseModel
 
@@ -31,8 +32,7 @@ def _mask_sensitive_data(data: Any) -> Any:
     """Рекурсивно маскирует чувствительные поля в JSON-структурах перед логированием."""
     if isinstance(data, dict):
         return {
-            key: "***" if key in SENSITIVE_BODY_KEYS else _mask_sensitive_data(value)
-            for key, value in data.items()
+            key: "***" if key in SENSITIVE_BODY_KEYS else _mask_sensitive_data(value) for key, value in data.items()
         }
     if isinstance(data, list):
         return [_mask_sensitive_data(item) for item in data]
@@ -96,17 +96,18 @@ class CustomRequester:
         if isinstance(data, BaseModel):
             data = data.model_dump(exclude_unset=True)
 
-        response = self.session.request(
-            method=method,
-            url=url,
-            json=data,
-            params=params,
-            headers=request_headers,
-            timeout=timeout or self.timeout,
-        )
+        with allure.step(f"HTTP {method} {url}"):
+            response = self.session.request(
+                method=method,
+                url=url,
+                json=data,
+                params=params,
+                headers=request_headers,
+                timeout=timeout or self.timeout,
+            )
 
-        if need_logging:
-            self.log_request_and_response(response)
+            if need_logging:
+                self.log_request_and_response(response)
 
         if expected_status is not None:
             expected_codes = (
@@ -174,8 +175,13 @@ class CustomRequester:
             status_color = GREEN if response.ok else RED
             data_color = "" if response.ok else RED
             self.logger.info(
-                f"\tSTATUS_CODE: {status_color}{response.status_code}{RESET}"
-                f"\nDATA: {data_color}{response_data}{RESET}"
+                f"\tSTATUS_CODE: {status_color}{response.status_code}{RESET}\nDATA: {data_color}{response_data}{RESET}"
+            )
+            allure.attach(
+                f"curl -X {request.method} {request.url} \\\n{headers} \\\n{body}\n\n"
+                f"STATUS: {response.status_code}\n{response_data}",
+                name=f"{request.method} {request.url} -> {response.status_code}",
+                attachment_type=allure.attachment_type.TEXT,
             )
         except Exception as exc:
             self.logger.warning(f"Logging went wrong: {type(exc).__name__} - {exc}")

@@ -36,9 +36,7 @@ def super_admin() -> Generator[User, None, None]:
     password = SuperAdminCreds.PASSWORD
 
     if not user_name or not password:
-        raise ValueError(
-            "SUPER_ADMIN_USERNAME и SUPER_ADMIN_PASSWORD должны быть установлены в переменных окружения"
-        )
+        raise ValueError("SUPER_ADMIN_USERNAME и SUPER_ADMIN_PASSWORD должны быть установлены в переменных окружения")
 
     http_session = requests.Session()
     manager = ApiManager(http_session)

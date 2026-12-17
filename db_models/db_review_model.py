@@ -37,4 +37,6 @@ class ReviewDBModel(Base):
         }
 
     def __repr__(self) -> str:
-        return f"<Review(movie_id={self.movie_id}, user_id='{self.user_id}', rating={self.rating}, hidden={self.hidden})>"
+        return (
+            f"<Review(movie_id={self.movie_id}, user_id='{self.user_id}', rating={self.rating}, hidden={self.hidden})>"
+        )

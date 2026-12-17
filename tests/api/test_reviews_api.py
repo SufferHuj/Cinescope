@@ -1,3 +1,4 @@
+import allure
 import pytest
 
 from api.api_manager import ApiManager
@@ -11,6 +12,8 @@ from api_models.review_model import (
 from utils.data_generator import faker as global_faker
 
 
+@allure.epic("Cinescope API")
+@allure.feature("Reviews API")
 class TestReviewsAPI:
     """Класс тестов для API отзывов."""
 
@@ -39,6 +42,7 @@ class TestReviewsAPI:
         assert review.rating == review_data["rating"]
 
     # POST /movies/{movieId}/reviews
+    @pytest.mark.smoke
     def test_create_review_success(self, common_user, create_movie, review_data):
         """Успешное создание отзыва авторизованным пользователем."""
         response = common_user.api.reviews_api.create_review(
