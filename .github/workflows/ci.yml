@@ -2,7 +2,7 @@ name: Cinescope QA Automation CI
 
 on:
   push:
-    branches: [main, w_b_2]
+    branches: [main, w_b_2, vb1]
   pull_request:
     branches: [main]
   workflow_dispatch:
