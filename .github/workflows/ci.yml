@@ -2,7 +2,7 @@ name: Cinescope QA Automation CI
 
 on:
   push:
-    branches: [main, w_b_2, vb1]
+    branches: [main, vb1]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -42,6 +42,9 @@ jobs:
 
       - name: Check Ruff formatting
         run: ruff format --check .
+
+      - name: Run Mypy static type checker
+        run: mypy .
 
       - name: Run framework unit tests
         run: pytest -m unit -v --alluredir=allure-results-unit

@@ -81,6 +81,7 @@ class TestApiDbIntegration:
         review_data,
     ):
         """Создание и скрытие отзыва через API меняют флаг hidden в таблице reviews."""
+        assert common_user.id is not None
         common_user.api.reviews_api.create_review(create_movie, review_data, expected_status=201)
 
         db_review = db_helper.reviews.get_review_by_ids(create_movie, common_user.id)
@@ -104,6 +105,7 @@ class TestApiDbIntegration:
         payment_request_data,
     ):
         """Успешная оплата через PaymentAPI создаёт транзакцию со статусом SUCCESS в таблице payments."""
+        assert common_user.id is not None
         common_user.api.payment_api.create_payment(payment_request_data, expected_status=201)
 
         db_payments = db_helper.payments.get_payments_by_user_and_movie(common_user.id, create_movie)

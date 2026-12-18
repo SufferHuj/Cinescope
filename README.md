@@ -8,6 +8,7 @@
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00)](https://www.sqlalchemy.org/)
 [![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063)](https://docs.pydantic.dev/)
 [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
+[![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Многоуровневый фреймворк автоматизации тестирования веб-сервиса онлайн-кинотеатра **Cinescope** (микросервисы `Auth`, `Movies / Genres / Reviews`, `Payments`, БД `PostgreSQL` и веб-интерфейс на `React`).
@@ -152,9 +153,10 @@ pytest -m demoqa -v
 pytest -m "unit or api or e2e or ui" --alluredir=allure-results
 allure serve allure-results
 
-# Линтинг и проверка форматирования
+# Линтинг, проверка форматирования и статическая проверка типов
 ruff check .
 ruff format --check .
+mypy .
 ```
 
 ---

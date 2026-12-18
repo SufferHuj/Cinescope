@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Generator
+from typing import Any
 
 import allure
 import pytest
@@ -12,7 +13,7 @@ from utils.tools import Tools
 
 
 @pytest.hookimpl(hookwrapper=True, tryfirst=True)
-def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Generator[None, None, None]:
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]) -> Generator[None, Any, None]:
     """Сохраняет результат фаз setup/call на объекте теста для условного сохранения скриншота и trace."""
     outcome = yield
     report = outcome.get_result()
