@@ -32,5 +32,3 @@ def test_upload_file(page: Page):
     page.set_input_files("#uploadFile", str(tmp_file))
     expect(page.locator("#uploadedFilePath")).to_be_visible()
     expect(page.locator("#uploadedFilePath")).to_contain_text("sample_upload.txt")
-
-    page.screenshot(path="screenshots/test_upload_download.png")

@@ -1,9 +1,11 @@
-"""Unit-тесты HTTP-клиента CustomRequester и маскировки секретов (без сети)."""
+"""Unit-тесты HTTP-клиента CustomRequester, AuthAPI и маскировки секретов (без сети)."""
 
+import allure
 import pytest
 import requests
 from pydantic import BaseModel
 
+from api.auth_api import AuthAPI
 from custom_requester.custom_requester import (
     CustomRequester,
     UnexpectedStatusCodeError,
@@ -19,8 +21,10 @@ class _DummyPayload(BaseModel):
     optional_field: str | None = None
 
 
+@allure.epic("Framework Unit Tests")
+@allure.feature("CustomRequester & Secret Masking")
 class TestCustomRequesterUnit:
-    """Модульные проверки логики CustomRequester с моками HTTP-сессии."""
+    """Модульные проверки логики CustomRequester и AuthAPI с моками HTTP-сессии."""
 
     def test_mask_sensitive_data_nested(self):
         """Рекурсивная маскировка паролей, токенов и данных карт во вложенных структурах."""
@@ -108,13 +112,13 @@ class TestCustomRequesterUnit:
         http_session.close()
 
     def test_send_request_raises_informative_error_on_unexpected_status(self, mocker):
-        """При неожиданном HTTP-статусе выбрасывается UnexpectedStatusCodeError с URL и телом ответа."""
+        """При неожиданном HTTP-статусе выбрасывается UnexpectedStatusCodeError с замаскированными секретами."""
         http_session = requests.Session()
         requester = CustomRequester(session=http_session, base_url="https://example.test")
 
         fake_response = requests.Response()
         fake_response.status_code = 403
-        fake_response._content = b'{"error": "Forbidden", "message": "Access denied"}'
+        fake_response._content = b'{"error": "Forbidden", "message": "Access denied", "accessToken": "leaked_jwt"}'
         mocker.patch.object(http_session, "request", return_value=fake_response)
 
         with pytest.raises(UnexpectedStatusCodeError) as exc_info:
@@ -124,6 +128,8 @@ class TestCustomRequesterUnit:
         assert "DELETE https://example.test/movies/42" in msg
         assert "got 403, expected 200" in msg
         assert "Access denied" in msg
+        assert "leaked_jwt" not in msg
+        assert '"accessToken": "***"' in msg
         http_session.close()
 
     def test_send_request_supports_list_and_none_expected_status(self, mocker):
@@ -141,4 +147,20 @@ class TestCustomRequesterUnit:
 
         assert resp_list.status_code == 409
         assert resp_none.status_code == 409
+        http_session.close()
+
+    def test_auth_api_authenticate_does_not_repeat_request_on_401(self, mocker):
+        """При 401 AuthAPI.authenticate завершает попытку сразу без лишних повторных HTTP-вызовов."""
+        http_session = requests.Session()
+        auth_api = AuthAPI(session=http_session)
+
+        fake_response = requests.Response()
+        fake_response.status_code = 401
+        fake_response._content = b'{"error": "Unauthorized"}'
+        mocked_request = mocker.patch.object(http_session, "request", return_value=fake_response)
+
+        with pytest.raises(UnexpectedStatusCodeError):
+            auth_api.authenticate(("user@example.com", "wrong_pass"))
+
+        assert mocked_request.call_count == 1
         http_session.close()

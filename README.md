@@ -32,7 +32,7 @@
 ```mermaid
 flowchart TB
     subgraph Suites["Тестовые наборы (tests/)"]
-        UNIT["unit/ (13 тестов)\nМоки, валидаторы, маскировка"]
+        UNIT["unit/ (15 тестов)\nМоки, валидаторы, маскировка, seed"]
         API["api/ (83 теста)\nAuth, Users, Movies, Genres, Reviews, Payments"]
         DB["db/ (25 тестов)\nCRUD, UNIQUE, транзакции счетов"]
         E2E["e2e/ (4 теста)\nКонсистентность API ↔ PostgreSQL"]
@@ -123,7 +123,7 @@ $env:ENV="local"; $env:STAGE_HEALTHCHECK="false"; pytest -m "unit or db" -n auto
 Скопируйте [`.env.example`](.env.example) в `.env` и укажите учётные данные стенда (`SUPER_ADMIN_*` и `DB_MOVIES_*`):
 
 ```bash
-# Все тесты Cinescope (131 тест; учебный набор demoqa исключён по умолчанию)
+# Все тесты Cinescope (133 теста; учебный набор demoqa исключён по умолчанию)
 pytest -v
 
 # Быстрый кросс-уровневый Smoke-набор
@@ -161,7 +161,7 @@ ruff format --check .
 | Сервис / Слой | Покрытые эндпоинты и сценарии | Роли / Режимы | Позитив | Негатив / Границы | Кол-во |
 | --- | --- | --- | :---: | :---: | :---: |
 | **Auth API** | `POST /register`, `POST /login` | `GUEST`, `USER` | ✅ | `400`, `401`, `409` (дубликат email, mismatch и слабый пароль) | 8 |
-| **User API** | `GET /user`, `GET /user/{id}`, `POST /user`, `PATCH /user/{id}`, `DELETE /user/{id}` | `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `400`, `403`, `404` (`BUG-01`), пагинация | 11 |
+| **User API** | `GET /user`, `GET /user/{id}`, `POST /user`, `PATCH /user/{id}`, `DELETE /user/{id}` | `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `400` (`BUG-06`), `403`, `404` (`BUG-01`), пагинация | 11 |
 | **Movies API** | `GET /movies` (фильтры цен/локаций/жанров), `GET /movies/{id}`, `POST`, `PATCH`, `DELETE` | `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `403` RBAC по ролям, `404` | 14 |
 | **Genres API** | `GET /genres`, `GET /genres/{id}`, `POST /genres`, `DELETE /genres/{id}` | `GUEST`, `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `400` (`BUG-04`), `401`, `403` RBAC, `404` | 13 |
 | **Reviews API** | `GET`, `POST`, `PUT /movies/{id}/reviews`, `PATCH .../hide/{uid}`, `PATCH .../show/{uid}` | `GUEST`, `USER`, `SUPER_ADMIN` | ✅ | `400` (`BUG-02`, `BUG-03`), `401`, `404`, `409` | 15 |
@@ -169,7 +169,7 @@ ruff format --check .
 | **PostgreSQL DB** | CRUD, `UNIQUE`, фильтрация, каскады и транзакции (`users`, `movies`, `genres`, `reviews`, `payments`, `accounts`) | `local` Docker / `stage` DB | ✅ | `IntegrityError` дубликата email, нехватка баланса при переводе | 25 |
 | **E2E (API ↔ DB)** | Регистрация (хеш пароля в БД), жизненный цикл фильма, модерация отзыва, запись платежа | `API` + `PostgreSQL` | ✅ | Проверка отсутствия plain-пароля и синхронного удаления | 4 |
 | **Cinescope UI** | Регистрация (+ API verify/cleanup), логин, навигация форм, каталог и карточка фильма | Headless Chromium (`data-qa-id`) | ✅ | Неверный пароль сохраняет гостевую сессию | 6 |
-| **Framework Unit** | Маскировка секретов, `CustomRequester`, Pydantic-валидаторы, сложность паролей, health-check | Offline (`pytest-mock`) | ✅ | `ValidationError`, `UnexpectedStatusCodeError`, `ConnectionError` | 13 |
+| **Framework Unit** | Маскировка секретов, `CustomRequester`, `AuthAPI`, Pydantic-валидаторы, сложность паролей, health-check, xdist `--seed` | Offline (`pytest-mock`) | ✅ | `ValidationError`, `UnexpectedStatusCodeError`, `ConnectionError` | 15 |
 
 ---
 
@@ -184,6 +184,7 @@ ruff format --check .
 | **BUG-03** | `Reviews API` | `POST /movies/{id}/reviews` отклоняет пустой текст отзыва (`""`) кодом `400 Bad Request` | Сохраняет отзыв с пустым текстом (`201 Created`) | `TestReviewsAPI::test_create_review_empty_text` |
 | **BUG-04** | `Genres API` | `POST /genres` с `{"name": ""}` возвращает ошибку валидации `400 Bad Request` | Пустое имя не валидируется; возвращает `409 Conflict` из-за ранее созданной пустой записи в БД | `TestGenresAPI::test_create_genre_empty_name` |
 | **BUG-05** | `Payment API` | `GET /user` возвращает `200 OK` для всех авторизованных ролей (`USER`, `ADMIN`, `SUPER_ADMIN`) | Для `USER` и `SUPER_ADMIN` — `200 OK`, но для роли `ADMIN` возвращает `403 Forbidden` | `TestPaymentAPI::test_get_user_payments_success[admin]` |
+| **BUG-06** | `User API` | `GET /user` с невалидными query-параметрами `roles` или `createdAt` возвращает `400 Bad Request` | Необработанная ошибка сервера `500 Internal Server Error` | `TestUserAPI::test_get_users_invalid_params` |
 
 ---
 

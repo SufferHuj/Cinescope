@@ -100,8 +100,28 @@ class TestUserAPI:
         [
             ({"page_size": -1}, 400),
             ({"page": -1}, 400),
-            ({"roles": ["INVALID_ROLE"]}, [400, 500]),
-            ({"created_at": "invalid_sort"}, [400, 500]),
+            pytest.param(
+                {"roles": ["INVALID_ROLE"]},
+                400,
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    reason=(
+                        "BUG-06: GET /user падает с 500 Internal Server Error "
+                        "при невалидном значении фильтра roles вместо 400 Bad Request"
+                    ),
+                ),
+            ),
+            pytest.param(
+                {"created_at": "invalid_sort"},
+                400,
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    reason=(
+                        "BUG-06: GET /user падает с 500 Internal Server Error "
+                        "при невалидном параметре сортировки createdAt вместо 400 Bad Request"
+                    ),
+                ),
+            ),
         ],
         ids=["negative_page_size", "negative_page", "invalid_role", "invalid_created_at"],
     )

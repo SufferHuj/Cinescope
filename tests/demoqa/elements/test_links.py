@@ -40,5 +40,3 @@ def test_links_api_responses(page: Page):
         page.locator("#linkResponse").scroll_into_view_if_needed()
         expect(page.locator("#linkResponse")).to_be_visible()
         expect(page.locator("#linkResponse")).to_contain_text(str(code))
-
-    page.screenshot(path="screenshots/test_links_api_responses.png")

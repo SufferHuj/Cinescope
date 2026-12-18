@@ -5,7 +5,11 @@ from typing import Any
 import requests
 
 from constants import BASE_URL, LOGIN_ENDPOINT, REGISTER_ENDPOINT
-from custom_requester.custom_requester import CustomRequester
+from custom_requester.custom_requester import (
+    CustomRequester,
+    UnexpectedStatusCodeError,
+    format_masked_response_preview,
+)
 
 
 class AuthAPI(CustomRequester):
@@ -23,7 +27,9 @@ class AuthAPI(CustomRequester):
             expected_status=expected_status,
         )
 
-    def login_user(self, login_data: dict[str, Any], expected_status: int | list[int] = 201) -> requests.Response:
+    def login_user(
+        self, login_data: dict[str, Any], expected_status: int | list[int] | None = 201
+    ) -> requests.Response:
         """Авторизация пользователя."""
         return self.send_request(
             method="POST",
@@ -51,9 +57,16 @@ class AuthAPI(CustomRequester):
             if last_response.status_code >= 500 and attempt < max_attempts:
                 time.sleep(0.25 * attempt + random.uniform(0.05, 0.25))
                 continue
-            self.login_user(login_data, expected_status=[200, 201])
+            break
 
-        assert last_response is not None
+        if last_response is None or last_response.status_code not in (200, 201):
+            status = last_response.status_code if last_response is not None else "no_response"
+            preview = format_masked_response_preview(last_response) if last_response is not None else ""
+            raise UnexpectedStatusCodeError(
+                f"Unexpected status code for POST {self.base_url}{LOGIN_ENDPOINT}: "
+                f"got {status}, expected [200, 201]. Response body: {preview}"
+            )
+
         response = last_response.json()
         if "accessToken" not in response:
             raise KeyError("accessToken is missing in login response")

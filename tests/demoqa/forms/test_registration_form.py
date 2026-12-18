@@ -47,8 +47,11 @@ def test_registration_form(page: Page):
     page.locator("#hobbies-checkbox-3").uncheck(force=True)
     expect(page.get_by_role("checkbox", name="Music")).not_to_be_checked()
 
-    # Picture (загрузка файла)
+    # Picture (загрузка файла — создаётся автоматически при отсутствии на чистом клоне)
     upload_file = Tools.files_dir("upload_tmp", "sampleFile.jpeg")
+    if not upload_file.exists():
+        # Минимальный валидный JPEG-заголовок/маркер для input[type=file]
+        upload_file.write_bytes(b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9")
     page.set_input_files("#uploadPicture", str(upload_file))
 
     # Current Address
@@ -70,5 +73,3 @@ def test_registration_form(page: Page):
     # Модальное окно: проверка успешного отправления формы
     expect(page.locator("div.modal-content")).to_be_visible()
     expect(page.locator("#example-modal-sizes-title-lg")).to_have_text("Thanks for submitting the form")
-
-    page.screenshot(path="screenshots/test_registration_form.png")

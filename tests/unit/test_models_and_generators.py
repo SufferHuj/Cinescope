@@ -1,14 +1,16 @@
-"""Unit-тесты Pydantic-моделей, валидаторов и генераторов тестовых данных."""
+"""Unit-тесты Pydantic-моделей, валидаторов, генераторов и изоляции seed по воркерам."""
 
 import string
 from datetime import datetime
 
+import allure
 import pytest
 from pydantic import ValidationError
 
 from api_models.auth_model import RegisterUserRequest, RegisterUserResponse
 from api_models.movie_model import GetMovieResponse, MovieFilterParams
 from config import Settings
+from conftest import _compute_worker_seed
 from constants import Roles
 from fixtures.base_fixtures import _probe_stage_http
 from utils.data_generator import DataGenerator
@@ -16,8 +18,10 @@ from utils.data_generator import DataGenerator
 pytestmark = pytest.mark.unit
 
 
+@allure.epic("Framework Unit Tests")
+@allure.feature("Pydantic Contracts, Config & Data Seed")
 class TestModelsAndGeneratorsUnit:
-    """Модульные проверки контрактных моделей и утилит генерации данных."""
+    """Модульные проверки контрактных моделей, настроек и утилит генерации данных."""
 
     def test_register_user_request_serializes_roles_to_strings(self):
         """Поле roles сериализуется из Enum в список строк при model_dump."""
@@ -81,25 +85,25 @@ class TestModelsAndGeneratorsUnit:
         """Профиль ENV=local переключает active_db_* на локальный контейнер PostgreSQL."""
         local_cfg = Settings(
             ENV="local",
-            DB_MOVIES_HOST="remote.stage.host",
+            DB_MOVIES_HOST="remote.stage.example",
             LOCAL_DB_HOST="127.0.0.1",
             LOCAL_DB_PORT=5433,
             LOCAL_DB_NAME="cinescope_local",
         )
         stage_cfg = Settings(
             ENV="stage",
-            DB_MOVIES_HOST="remote.stage.host",
-            DB_MOVIES_PORT=31200,
-            DB_MOVIES_NAME="db_movies",
+            DB_MOVIES_HOST="remote.stage.example",
+            DB_MOVIES_PORT=5432,
+            DB_MOVIES_NAME="stage_movies",
         )
 
         assert local_cfg.active_db_host == "127.0.0.1"
         assert local_cfg.active_db_port == 5433
         assert local_cfg.active_db_name == "cinescope_local"
 
-        assert stage_cfg.active_db_host == "remote.stage.host"
-        assert stage_cfg.active_db_port == 31200
-        assert stage_cfg.active_db_name == "db_movies"
+        assert stage_cfg.active_db_host == "remote.stage.example"
+        assert stage_cfg.active_db_port == 5432
+        assert stage_cfg.active_db_name == "stage_movies"
 
     def test_stage_http_probe_handles_network_failure_gracefully(self, mocker):
         """Health-check стенда возвращает (False, причина) при сетевой ошибке вместо падения."""
@@ -113,3 +117,16 @@ class TestModelsAndGeneratorsUnit:
 
         assert ok is False
         assert "ConnectionError" in reason
+
+    def test_compute_worker_seed_offsets_xdist_workers(self):
+        """Параллельные воркеры pytest-xdist получают детерминированные непересекающиеся seed."""
+        seeds = {
+            _compute_worker_seed(42, "master"),
+            _compute_worker_seed(42, "gw0"),
+            _compute_worker_seed(42, "gw1"),
+            _compute_worker_seed(42, "gw2"),
+        }
+        assert len(seeds) == 4
+        assert _compute_worker_seed(42, "master") == 42
+        assert _compute_worker_seed(42, "gw0") == 10_042
+        assert _compute_worker_seed(42, "gw1") == 20_042

@@ -103,14 +103,13 @@ jobs:
           name: allure-results-db-local
           path: allure-results-db
 
-  stage-e2e:
-    name: "Stage API, E2E & UI Tests"
+  stage-api-e2e:
+    name: "Stage API & API-DB E2E Tests"
     runs-on: ubuntu-latest
     needs: lint-and-unit
     if: github.event_name == 'workflow_dispatch' && inputs.run_stage
     env:
       ENV: stage
-      UI_HEADLESS: "true"
       SUPER_ADMIN_USERNAME: ${{ secrets.SUPER_ADMIN_USERNAME }}
       SUPER_ADMIN_PASSWORD: ${{ secrets.SUPER_ADMIN_PASSWORD }}
       DB_MOVIES_HOST: ${{ secrets.DB_MOVIES_HOST }}
@@ -129,24 +128,59 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run API and API-DB E2E suites in parallel
+        run: pytest -m "api or e2e" -n 4 -v --alluredir=allure-results-api --html=reports/stage-api-report.html --self-contained-html
+
+      - name: Upload Stage API Allure & HTML artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-api-e2e-reports
+          path: |
+            allure-results-api/
+            reports/
+
+  stage-ui:
+    name: "Stage UI Playwright Tests"
+    runs-on: ubuntu-latest
+    needs: lint-and-unit
+    if: github.event_name == 'workflow_dispatch' && inputs.run_stage
+    env:
+      ENV: stage
+      UI_HEADLESS: "true"
+      SUPER_ADMIN_USERNAME: ${{ secrets.SUPER_ADMIN_USERNAME }}
+      SUPER_ADMIN_PASSWORD: ${{ secrets.SUPER_ADMIN_PASSWORD }}
+      TEST_SEED: ${{ inputs.seed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
       - name: Install Python dependencies and Playwright Chromium
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           python -m playwright install --with-deps chromium
 
-      - name: Run API and API-DB E2E suites in parallel
-        run: pytest -m "api or e2e" -n 4 -v --alluredir=allure-results --html=reports/stage-api-report.html --self-contained-html
-
       - name: Run UI Playwright suite
-        run: pytest -m ui -v --alluredir=allure-results --html=reports/stage-ui-report.html --self-contained-html
+        run: pytest -m ui -v --alluredir=allure-results-ui --html=reports/stage-ui-report.html --self-contained-html
 
-      - name: Upload Stage Allure & HTML artifacts
+      - name: Upload Stage UI Allure, HTML & Failure Traces
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: stage-test-reports
+          name: stage-ui-reports
           path: |
-            allure-results/
+            allure-results-ui/
             reports/
             files/

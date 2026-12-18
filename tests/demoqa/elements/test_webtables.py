@@ -25,5 +25,3 @@ def test_webtables(page: Page):
     expect(page.get_by_role("gridcell", name="30", exact=True)).to_be_visible()
     expect(page.get_by_role("gridcell", name="150000", exact=True)).to_be_visible()
     expect(page.get_by_role("gridcell", name="IT", exact=True)).to_be_visible()
-
-    page.screenshot(path="screenshots/test_webtables.png")
