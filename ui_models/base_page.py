@@ -3,7 +3,7 @@
 import re
 
 import allure
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from config import settings
 
@@ -45,3 +45,16 @@ class BasePage:
     @allure.step("Перейти в каталог 'Все фильмы' через шапку сайта")
     def go_to_all_movies(self) -> None:
         self.all_movies_link.click()
+
+    @allure.step("Перейти на страницу профиля через шапку сайта")
+    def go_to_profile(self) -> None:
+        expect(self.profile_nav_button).to_be_visible()
+        self.profile_nav_button.click()
+
+    @allure.step("Выбрать опцию '{option_text}' в выпадающем списке Radix Select")
+    def select_combobox_option(self, combobox: Locator, option_text: str) -> None:
+        expect(combobox).to_be_visible()
+        combobox.click()
+        option = self.page.get_by_role("option", name=option_text, exact=True)
+        expect(option).to_be_visible()
+        option.click()

@@ -1,14 +1,16 @@
 """Фикстуры Playwright для UI-тестов с поддержкой headless/CI и сохранением артефактов только при падении."""
 
+import json
 import re
 from collections.abc import Generator
 from typing import Any
 
 import allure
 import pytest
-from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Page, Route, sync_playwright
 
 from config import settings
+from entities.user import User
 from utils.tools import Tools
 
 
@@ -93,3 +95,43 @@ def page(context: BrowserContext, request: pytest.FixtureRequest) -> Generator[P
 
     if not browser_page.is_closed():
         browser_page.close()
+
+
+@pytest.fixture(scope="function")
+def authenticated_page(context: BrowserContext, page: Page, common_user: User) -> Page:
+    """Страница Playwright с мгновенной авторизацией через API (без прохождения UI-формы `/login`).
+
+    Фронтенд Cinescope хранит `accessToken` только в in-memory замыкании JS и при каждом
+    открытии страницы (`page.goto`) запрашивает сессию через `GET /refresh-tokens`.
+    Перехват этого запроса и возврат реального API-ответа логина `common_user` позволяет
+    напрямую открывать любые защищённые страницы (`/movies/{id}`, `/payment`, `/profile`)
+    уже авторизованным пользователем.
+    """
+    session_payload = common_user.api.auth_api.login_payload
+    if session_payload is None:
+        common_user.api.auth_api.authenticate(common_user.creds)
+        session_payload = common_user.api.auth_api.login_payload
+
+    assert session_payload is not None, "Не удалось получить payload сессии для authenticated_page"
+    ui_origin = settings.ui_base_url.rstrip("/")
+    cors_headers = {
+        "Access-Control-Allow-Origin": ui_origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    }
+    serialized_body = json.dumps(session_payload)
+
+    def _fulfill_refresh_tokens(route: Route) -> None:
+        if route.request.method == "OPTIONS":
+            route.fulfill(status=204, headers=cors_headers)
+            return
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            headers=cors_headers,
+            body=serialized_body,
+        )
+
+    context.route("**/refresh-tokens*", _fulfill_refresh_tokens)
+    return page

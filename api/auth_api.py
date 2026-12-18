@@ -17,6 +17,7 @@ class AuthAPI(CustomRequester):
 
     def __init__(self, session: requests.Session) -> None:
         super().__init__(session=session, base_url=BASE_URL)
+        self.login_payload: dict[str, Any] | None = None
 
     def register_user(self, user_data: Any, expected_status: int | list[int] = 201) -> requests.Response:
         """Регистрация нового пользователя."""
@@ -72,5 +73,6 @@ class AuthAPI(CustomRequester):
             raise KeyError("accessToken is missing in login response")
 
         token: str = response["accessToken"]
+        self.login_payload = response
         self._update_session_headers(Authorization=f"Bearer {token}")
         return token

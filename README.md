@@ -22,7 +22,7 @@
   1. **Unit (`tests/unit/`)** — самопроверка фреймворка без сети и БД (`< 0.1 с`): маскировка секретов, HTTP-клиент с моками, Pydantic-валидаторы, генераторы данных, переключение профилей окружений.
   2. **Database (`tests/db/`)** — прямое тестирование таблиц, ограничений целостности (`UNIQUE`, `FK ON DELETE CASCADE`) и транзакций через доменные репозитории на **SQLAlchemy 2.0**. Работает как против `stage`, так и полностью автономно в локальном **Docker PostgreSQL 16**.
   3. **REST API (`tests/api/`)** — контрактное и функциональное тестирование 3 микросервисов с валидацией схем через **Pydantic v2** и проверкой ролевой модели (`GUEST`, `USER`, `ADMIN`, `SUPER_ADMIN`).
-  4. **E2E & UI (`tests/e2e/`, `tests/ui/`)** — сквозные тесты консистентности **API ↔ PostgreSQL** и браузерные сценарии на **Playwright** (Page Object Model поверх `data-qa-id`).
+  4. **E2E & UI (`tests/e2e/`, `tests/ui/`)** — сквозные тесты консистентности **API ↔ PostgreSQL** и браузерные сценарии на **Playwright** (Page Object Model поверх `data-qa-id`, мгновенная API-авторизация `authenticated_page` без прохождения `/login`, инъекция сбоев и мокирование сети через `page.route`, управление временем браузера `page.clock`).
 - **Независимость от внешнего стенда**: профили `ENV=local|stage` (`pydantic-settings`). На каждый push в GitHub Actions запускаются `ruff`, `unit` и `db` на локальном контейнере PostgreSQL со схемой стенда; при недоступности внешнего `stage` срабатывает session health-check с информативным `SKIPPED` вместо лавины `ConnectionError`.
 - **Безопасность и наблюдаемость**: автоматическая рекурсивная маскировка `Authorization`, `Cookie`, паролей, JWT-токенов и номеров карт в консольных curl-логах и вложениях **Allure**; скриншоты и `trace.zip` Playwright сохраняются и прикрепляются к отчёту **только при падении теста**.
 - **Скорость и параллелизм**: session-аутентификация администратора с защитой от гонки записи токенов между воркерами `pytest-xdist` сократила время прогона API-сьюта со **150 с до ~38 с** (`-n 4`), а все фикстуры и тесты гарантированно очищают созданные данные в `teardown`.
@@ -39,7 +39,7 @@ flowchart TB
         API["api/ (83 теста)\nAuth, Users, Movies, Genres, Reviews, Payments"]
         DB["db/ (25 тестов)\nCRUD, UNIQUE, транзакции счетов"]
         E2E["e2e/ (4 теста)\nКонсистентность API ↔ PostgreSQL"]
-        UI["ui/ (6 тестов)\nPlaywright POM (data-qa-id)"]
+        UI["ui/ (15 тестов)\nPlaywright POM, API-auth, page.route"]
     end
 
     subgraph Core["Ядро фреймворка"]
@@ -47,7 +47,7 @@ flowchart TB
         REQ["custom_requester/\nТаймауты, маскировка секретов, Allure steps"]
         APIM["api/ + api_models/\nApiManager & Pydantic v2 контракты"]
         DBM["db_requester/ + db_models/\nSQLAlchemy 2.0 DeclarativeBase & Domain Helpers"]
-        UIM["ui_models/\nBasePage, LoginPage, RegisterPage, MoviesPage"]
+        UIM["ui_models/\nBase, Login, Register, Movies, Payment, Profile"]
         FIX["fixtures/\nРолевые сессии, авто-teardown, health-check"]
     end
 
@@ -127,7 +127,7 @@ $env:ENV="local"; $env:STAGE_HEALTHCHECK="false"; pytest -m "unit or db" -n auto
 Скопируйте [`.env.example`](.env.example) в `.env` и укажите учётные данные стенда (`SUPER_ADMIN_*` и `DB_MOVIES_*`):
 
 ```bash
-# Все тесты Cinescope (136 тестов; учебный набор demoqa исключён по умолчанию)
+# Все тесты Cinescope (145 тестов; учебный набор demoqa исключён по умолчанию)
 pytest -v
 
 # Быстрый кросс-уровневый Smoke-набор
@@ -179,7 +179,7 @@ pre-commit run --all-files
 | **Payment API** | `POST /create`, `GET /user`, `GET /user/{id}`, `GET /find-all` | `GUEST`, `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `400` (невалидная карта и пагинация), `401`, `403` (`BUG-05`), `404` | 22 |
 | **PostgreSQL DB** | CRUD, `UNIQUE`, фильтрация, каскады и транзакции (`users`, `movies`, `genres`, `reviews`, `payments`, `accounts`) | `local` Docker / `stage` DB | ✅ | `IntegrityError` дубликата email, нехватка баланса при переводе | 25 |
 | **E2E (API ↔ DB)** | Регистрация (хеш пароля в БД), жизненный цикл фильма, модерация отзыва, запись платежа | `API` + `PostgreSQL` | ✅ | Проверка отсутствия plain-пароля и синхронного удаления | 4 |
-| **Cinescope UI** | Регистрация (+ API verify/cleanup), логин, навигация форм, каталог и карточка фильма | Headless Chromium (`data-qa-id`) | ✅ | Неверный пароль сохраняет гостевую сессию | 6 |
+| **Cinescope UI** | Регистрация/логин, фильтры каталога (Radix Select), цикл отзыва UI↔API, покупка билета UI↔API+Профиль, моки и fault injection (`page.route`) | Headless Chromium (`data-qa-id`, `authenticated_page`) | ✅ | Неверный пароль, гостевой доступ к отзывам, `HTTP 500` шлюза оплаты, `BUG-07` | 15 |
 | **Framework Unit** | Маскировка секретов, `CustomRequester`, `AuthAPI`, Pydantic-валидаторы, сложность паролей, health-check, xdist `--seed`, CI-сводка | Offline (`pytest-mock`) | ✅ | `ValidationError`, `UnexpectedStatusCodeError`, `ConnectionError` | 18 |
 
 ---
@@ -196,6 +196,7 @@ pre-commit run --all-files
 | **BUG-04** | `Genres API` | `POST /genres` с `{"name": ""}` возвращает ошибку валидации `400 Bad Request` | Пустое имя не валидируется; возвращает `409 Conflict` из-за ранее созданной пустой записи в БД | `TestGenresAPI::test_create_genre_empty_name` |
 | **BUG-05** | `Payment API` | `GET /user` возвращает `200 OK` для всех авторизованных ролей (`USER`, `ADMIN`, `SUPER_ADMIN`) | Для `USER` и `SUPER_ADMIN` — `200 OK`, но для роли `ADMIN` возвращает `403 Forbidden` | `TestPaymentAPI::test_get_user_payments_success[admin]` |
 | **BUG-06** | `User API` | `GET /user` с невалидными query-параметрами `roles` или `createdAt` возвращает `400 Bad Request` | Необработанная ошибка сервера `500 Internal Server Error` | `TestUserAPI::test_get_users_invalid_params` |
+| **BUG-07** | `Payment UI / API` | Оплата тестовой картой проходит с актуальным годом из выпадающего списка UI (`2026..2035`) | В 2026+ UI не даёт выбрать `2025`, а mock-сервис оплаты отклоняет любой срок кроме захардкоженного `12/25` (`400`) | `TestPaymentAndProfileUI::test_ui_buy_ticket_with_current_calendar_year_dropdown` |
 
 ---
 
