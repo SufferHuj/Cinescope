@@ -30,11 +30,13 @@ class MoviesPage(BasePage):
         expect(self.location_filter).to_be_visible()
         expect(self.more_buttons.first).to_be_visible()
 
-    @allure.step("Открыть карточку первого фильма из каталога")
-    def open_first_movie_details(self) -> None:
-        self.more_buttons.first.click()
+    @allure.step("Открыть карточку фильма с ID={movie_id} из каталога")
+    def open_movie_card_from_catalog(self, movie_id: int) -> None:
+        card_link = self.page.locator(f"a[href='/movies/{movie_id}']").first
+        expect(card_link).to_be_visible()
+        card_link.click()
         escaped_base = re.escape(self.base_url)
-        expect(self.page).to_have_url(re.compile(rf"^{escaped_base}/movies/\d+/?$"))
+        expect(self.page).to_have_url(re.compile(rf"^{escaped_base}/movies/{movie_id}/?$"))
 
 
 class MovieDetailsPage(BasePage):

@@ -141,7 +141,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run API and API-DB E2E suites in parallel
-        run: pytest -m "api or e2e" -n 4 -v --alluredir=allure-results-api --html=reports/stage-api-report.html --self-contained-html
+        run: pytest -m "(api or e2e) and not ui" -n 4 -v --alluredir=allure-results-api --html=reports/stage-api-report.html --self-contained-html
 
       - name: Upload Stage API Allure results
         if: always()

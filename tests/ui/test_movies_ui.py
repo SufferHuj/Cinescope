@@ -19,8 +19,8 @@ class TestMoviesUI:
 
     @allure.story("Переход в каталог и открытие карточки фильма")
     @pytest.mark.smoke
-    def test_ui_movies_catalog_navigation_and_first_card_details(self, page: Page):
-        """Переход с главной в каталог 'Все фильмы' и открытие первой карточки фильма."""
+    def test_ui_movies_catalog_navigation_and_card_details(self, page: Page, create_movie: int):
+        """Переход с главной в каталог 'Все фильмы' и открытие карточки изолированного тестового фильма."""
         home_page = BasePage(page)
         movies_page = MoviesPage(page)
         details_page = MovieDetailsPage(page)
@@ -29,7 +29,7 @@ class TestMoviesUI:
         home_page.go_to_all_movies()
         movies_page.expect_catalog_loaded()
 
-        movies_page.open_first_movie_details()
+        movies_page.open_movie_card_from_catalog(create_movie)
         expect(details_page.buy_ticket_button).to_be_visible()
 
     @allure.story("Отображение данных созданного через API фильма на UI")

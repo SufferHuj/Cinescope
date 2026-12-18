@@ -36,6 +36,15 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=None,
         help="Фиксированный базовый seed для генераторов random и Faker.",
     )
+    try:
+        parser.addoption(
+            "--headed",
+            action="store_true",
+            default=False,
+            help="Запускать браузер Playwright в видимом (headed) режиме.",
+        )
+    except ValueError:
+        pass
 
 
 def pytest_configure(config: pytest.Config) -> None:
