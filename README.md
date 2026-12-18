@@ -9,6 +9,7 @@
 [![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063)](https://docs.pydantic.dev/)
 [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 [![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org/)
+[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://pre-commit.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Многоуровневый фреймворк автоматизации тестирования веб-сервиса онлайн-кинотеатра **Cinescope** (микросервисы `Auth`, `Movies / Genres / Reviews`, `Payments`, БД `PostgreSQL` и веб-интерфейс на `React`).
@@ -34,7 +35,7 @@
 ```mermaid
 flowchart TB
     subgraph Suites["Тестовые наборы (tests/)"]
-        UNIT["unit/ (15 тестов)\nМоки, валидаторы, маскировка, seed"]
+        UNIT["unit/ (17 тестов)\nМоки, валидаторы, маскировка, seed, CI-сводка"]
         API["api/ (83 теста)\nAuth, Users, Movies, Genres, Reviews, Payments"]
         DB["db/ (25 тестов)\nCRUD, UNIQUE, транзакции счетов"]
         E2E["e2e/ (4 теста)\nКонсистентность API ↔ PostgreSQL"]
@@ -83,7 +84,8 @@ Cinescope/
 ├── conftest.py                   # Регистрация плагинов, --seed и авто-маркировка слоёв
 ├── docker-compose.yml            # Локальный PostgreSQL 16 для автономного запуска DB-тестов
 ├── Dockerfile                    # Контейнер на базе официального образа Playwright Python
-└── pyproject.toml                # Зависимости и настройки pytest / ruff
+├── .pre-commit-config.yaml       # Локальные git-хуки (ruff, mypy, защита от коммита .env/ключей)
+└── pyproject.toml                # Зависимости и настройки pytest / ruff / mypy
 ```
 
 ---
@@ -125,7 +127,7 @@ $env:ENV="local"; $env:STAGE_HEALTHCHECK="false"; pytest -m "unit or db" -n auto
 Скопируйте [`.env.example`](.env.example) в `.env` и укажите учётные данные стенда (`SUPER_ADMIN_*` и `DB_MOVIES_*`):
 
 ```bash
-# Все тесты Cinescope (133 теста; учебный набор demoqa исключён по умолчанию)
+# Все тесты Cinescope (135 тестов; учебный набор demoqa исключён по умолчанию)
 pytest -v
 
 # Быстрый кросс-уровневый Smoke-набор
@@ -157,6 +159,10 @@ allure serve allure-results
 ruff check .
 ruff format --check .
 mypy .
+
+# Установка и ручной прогон git-хуков pre-commit
+pre-commit install
+pre-commit run --all-files
 ```
 
 ---
@@ -174,7 +180,7 @@ mypy .
 | **PostgreSQL DB** | CRUD, `UNIQUE`, фильтрация, каскады и транзакции (`users`, `movies`, `genres`, `reviews`, `payments`, `accounts`) | `local` Docker / `stage` DB | ✅ | `IntegrityError` дубликата email, нехватка баланса при переводе | 25 |
 | **E2E (API ↔ DB)** | Регистрация (хеш пароля в БД), жизненный цикл фильма, модерация отзыва, запись платежа | `API` + `PostgreSQL` | ✅ | Проверка отсутствия plain-пароля и синхронного удаления | 4 |
 | **Cinescope UI** | Регистрация (+ API verify/cleanup), логин, навигация форм, каталог и карточка фильма | Headless Chromium (`data-qa-id`) | ✅ | Неверный пароль сохраняет гостевую сессию | 6 |
-| **Framework Unit** | Маскировка секретов, `CustomRequester`, `AuthAPI`, Pydantic-валидаторы, сложность паролей, health-check, xdist `--seed` | Offline (`pytest-mock`) | ✅ | `ValidationError`, `UnexpectedStatusCodeError`, `ConnectionError` | 15 |
+| **Framework Unit** | Маскировка секретов, `CustomRequester`, `AuthAPI`, Pydantic-валидаторы, сложность паролей, health-check, xdist `--seed`, CI-сводка | Offline (`pytest-mock`) | ✅ | `ValidationError`, `UnexpectedStatusCodeError`, `ConnectionError` | 17 |
 
 ---
 

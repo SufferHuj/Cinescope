@@ -1,0 +1,38 @@
+minimum_pre_commit_version: "3.6.0"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: ["--fix"]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: forbid-dotenv-secrets
+        name: Block committing real .env secret files
+        entry: "Real .env files must never be committed — use .env.example or .env.local.example"
+        language: fail
+        files: '(^|/)\.env(\..+)?$'
+        exclude: '\.(example|sample|template)$'
+
+      - id: mypy
+        name: Mypy static type check
+        entry: python -m mypy .
+        language: system
+        types: [python]
+        pass_filenames: false
