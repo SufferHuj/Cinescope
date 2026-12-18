@@ -1,6 +1,7 @@
 # Cinescope — QA Automation Framework (API • Database • UI • E2E)
 
 [![CI](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml/badge.svg)](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml)
+[![Allure Report](https://img.shields.io/badge/Live_Allure_Report-GitHub_Pages-FF6C37?logo=qameta&logoColor=white)](https://sufferhuj.github.io/Cinescope/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Pytest](https://img.shields.io/badge/Pytest-8.3-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org/)
 [![Playwright](https://img.shields.io/badge/Playwright-Python-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev/python/)
@@ -143,6 +144,8 @@ pytest -m demoqa -v
 ```
 
 ### 4. Генерация Allure-отчёта и проверка качества кода
+
+> **Живой Allure-отчёт последнего CI-прогона доступен онлайн:** [https://sufferhuj.github.io/Cinescope/](https://sufferhuj.github.io/Cinescope/)
 
 ```bash
 # Запуск с сохранением результатов Allure
