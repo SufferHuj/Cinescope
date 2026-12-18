@@ -117,7 +117,12 @@ def build_markdown_summary(
                 f"| {suite_counts.failed} | {suite_counts.broken} | **{suite_counts.total}** |"
             )
 
-    mode = "Полный Stage + Offline прогон" if pages_updated else "Быстрый автономный прогон (Unit + Local DB)"
+    if event_name == "schedule" and pages_updated:
+        mode = "Ночной регрессионный прогон по расписанию (Schedule + Stage)"
+    elif pages_updated:
+        mode = "Полный Stage + Offline прогон"
+    else:
+        mode = "Быстрый автономный прогон (Unit + Local DB)"
     pages_note = (
         f"🚀 **Живой Allure-отчёт обновлён по итогам полного прогона:** [{pages_url}]({pages_url})"
         if pages_updated

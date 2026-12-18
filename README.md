@@ -35,7 +35,7 @@
 ```mermaid
 flowchart TB
     subgraph Suites["Тестовые наборы (tests/)"]
-        UNIT["unit/ (17 тестов)\nМоки, валидаторы, маскировка, seed, CI-сводка"]
+        UNIT["unit/ (18 тестов)\nМоки, валидаторы, маскировка, seed, CI-сводка"]
         API["api/ (83 теста)\nAuth, Users, Movies, Genres, Reviews, Payments"]
         DB["db/ (25 тестов)\nCRUD, UNIQUE, транзакции счетов"]
         E2E["e2e/ (4 теста)\nКонсистентность API ↔ PostgreSQL"]
@@ -61,7 +61,7 @@ flowchart TB
 
 ```text
 Cinescope/
-├── .github/workflows/ci.yml      # CI пайплайн: lint + unit + local Postgres DB + stage E2E
+├── .github/workflows/ci.yml      # CI: lint/mypy + unit + local DB + Stage E2E (manual & 3-day cron)
 ├── api/                          # API-клиенты сервисов и фасад ApiManager
 ├── api_models/                   # Pydantic v2 модели запросов и ответов
 ├── custom_requester/             # Базовый HTTP-клиент (логирование, маскировка, Allure)
@@ -127,7 +127,7 @@ $env:ENV="local"; $env:STAGE_HEALTHCHECK="false"; pytest -m "unit or db" -n auto
 Скопируйте [`.env.example`](.env.example) в `.env` и укажите учётные данные стенда (`SUPER_ADMIN_*` и `DB_MOVIES_*`):
 
 ```bash
-# Все тесты Cinescope (135 тестов; учебный набор demoqa исключён по умолчанию)
+# Все тесты Cinescope (136 тестов; учебный набор demoqa исключён по умолчанию)
 pytest -v
 
 # Быстрый кросс-уровневый Smoke-набор
@@ -180,7 +180,7 @@ pre-commit run --all-files
 | **PostgreSQL DB** | CRUD, `UNIQUE`, фильтрация, каскады и транзакции (`users`, `movies`, `genres`, `reviews`, `payments`, `accounts`) | `local` Docker / `stage` DB | ✅ | `IntegrityError` дубликата email, нехватка баланса при переводе | 25 |
 | **E2E (API ↔ DB)** | Регистрация (хеш пароля в БД), жизненный цикл фильма, модерация отзыва, запись платежа | `API` + `PostgreSQL` | ✅ | Проверка отсутствия plain-пароля и синхронного удаления | 4 |
 | **Cinescope UI** | Регистрация (+ API verify/cleanup), логин, навигация форм, каталог и карточка фильма | Headless Chromium (`data-qa-id`) | ✅ | Неверный пароль сохраняет гостевую сессию | 6 |
-| **Framework Unit** | Маскировка секретов, `CustomRequester`, `AuthAPI`, Pydantic-валидаторы, сложность паролей, health-check, xdist `--seed`, CI-сводка | Offline (`pytest-mock`) | ✅ | `ValidationError`, `UnexpectedStatusCodeError`, `ConnectionError` | 17 |
+| **Framework Unit** | Маскировка секретов, `CustomRequester`, `AuthAPI`, Pydantic-валидаторы, сложность паролей, health-check, xdist `--seed`, CI-сводка | Offline (`pytest-mock`) | ✅ | `ValidationError`, `UnexpectedStatusCodeError`, `ConnectionError` | 18 |
 
 ---
 

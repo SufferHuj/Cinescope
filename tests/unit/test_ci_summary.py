@@ -74,3 +74,21 @@ class TestCiSummaryUnit:
         assert "Быстрый автономный прогон (Unit + Local DB)" in markdown
         assert "| **Итого выполнено** | — | **2** | **0** | **0** | **0** | **2** |" in markdown
         assert "защищён от перезаписи неполным push-прогоном" in markdown
+
+    def test_build_markdown_summary_formats_scheduled_nightly_regression(self, tmp_path: Path):
+        """Для ночного запуска по расписанию (schedule) отображается режим Schedule + обновление Pages."""
+        markdown = build_markdown_summary(
+            tmp_path,
+            branch="vb1",
+            event_name="schedule",
+            job_results={
+                "JOB_RESULT_UNIT": "success",
+                "JOB_RESULT_DB": "success",
+                "JOB_RESULT_STAGE_API": "success",
+                "JOB_RESULT_STAGE_UI": "success",
+            },
+            pages_updated=True,
+        )
+
+        assert "Ночной регрессионный прогон по расписанию (Schedule + Stage)" in markdown
+        assert "Живой Allure-отчёт обновлён по итогам полного прогона" in markdown
