@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from entities.user import User
-from utils.data_generator import faker as global_faker
+from utils.generators import faker
 
 logger = logging.getLogger(__name__)
 
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 def genre_data() -> dict[str, str]:
     """Фикстура для генерации валидных данных жанра."""
     return {
-        "name": f"Тестовый жанр - {global_faker.word()}{global_faker.random_number(digits=5, fix_len=True)}",
+        "name": f"Тестовый жанр - {faker.word()}{faker.random_number(digits=5, fix_len=True)}",
     }
 
 

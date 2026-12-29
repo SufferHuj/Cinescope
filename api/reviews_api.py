@@ -2,15 +2,13 @@ from typing import Any
 
 import requests
 
-from constants import MOVIES_API_BASE_URL
-from custom_requester.custom_requester import CustomRequester
+from api.client import HTTPClient
+from config import settings
 
 
-class ReviewsAPI(CustomRequester):
-    """Класс для работы с API отзывов к фильмам."""
-
+class ReviewsAPI(HTTPClient):
     def __init__(self, session: requests.Session) -> None:
-        super().__init__(session=session, base_url=MOVIES_API_BASE_URL)
+        super().__init__(session=session, base_url=settings.movies_base_url)
 
     def get_movie_reviews(self, movie_id: int, expected_status: int | list[int] = 200) -> requests.Response:
         """Получение отзывов о фильме. Доступ PUBLIC."""

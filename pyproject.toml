@@ -85,7 +85,6 @@ no_implicit_optional = true
 exclude = [
     "^\\.venv/",
     "^PydanticExamples/",
-    "^db_requester/sql_alchemy_client_simple_example\\.py$",
     "^files/",
     "^screenshots/",
 ]

@@ -11,7 +11,7 @@ from playwright.sync_api import Browser, BrowserContext, Page, Route, sync_playw
 
 from config import settings
 from entities.user import User
-from utils.tools import Tools
+from utils.artifacts import artifact_path, timestamp
 
 
 @pytest.hookimpl(hookwrapper=True, tryfirst=True)
@@ -64,7 +64,7 @@ def context(browser: Browser, request: pytest.FixtureRequest) -> Generator[Brows
 
     if _is_test_failed(request.node):
         safe_name = _safe_artifact_name(request.node.name)
-        trace_path = Tools.files_dir("playwright_trace", f"trace_{safe_name}_{Tools.get_timestamp()}.zip")
+        trace_path = artifact_path("playwright_trace", f"trace_{safe_name}_{timestamp()}.zip")
         browser_context.tracing.stop(path=str(trace_path))
         allure.attach.file(
             str(trace_path),
@@ -85,7 +85,7 @@ def page(context: BrowserContext, request: pytest.FixtureRequest) -> Generator[P
 
     if _is_test_failed(request.node) and not browser_page.is_closed():
         safe_name = _safe_artifact_name(request.node.name)
-        screenshot_path = Tools.files_dir("screenshots", f"fail_{safe_name}_{Tools.get_timestamp()}.png")
+        screenshot_path = artifact_path("screenshots", f"fail_{safe_name}_{timestamp()}.png")
         png_bytes = browser_page.screenshot(path=str(screenshot_path), full_page=True)
         allure.attach(
             png_bytes,

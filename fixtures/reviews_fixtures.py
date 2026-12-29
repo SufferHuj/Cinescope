@@ -2,11 +2,11 @@ import random
 
 import pytest
 
-from utils.data_generator import faker as global_faker
+from utils.generators import faker
 
 
 @pytest.fixture(scope="function")
 def review_data():
     """Фикстура для генерации валидных данных отзыва"""
 
-    return {"rating": random.randint(1, 5), "text": f"Тестовый отзыв - {global_faker.text(max_nb_chars=100)}"}
+    return {"rating": random.randint(1, 5), "text": f"Тестовый отзыв - {faker.text(max_nb_chars=100)}"}

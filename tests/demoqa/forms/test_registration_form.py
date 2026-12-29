@@ -2,7 +2,7 @@ from datetime import datetime
 
 from playwright.sync_api import Page, expect
 
-from utils.tools import Tools
+from utils.artifacts import artifact_path
 
 
 def test_registration_form(page: Page):
@@ -48,7 +48,7 @@ def test_registration_form(page: Page):
     expect(page.get_by_role("checkbox", name="Music")).not_to_be_checked()
 
     # Picture (загрузка файла — создаётся автоматически при отсутствии на чистом клоне)
-    upload_file = Tools.files_dir("upload_tmp", "sampleFile.jpeg")
+    upload_file = artifact_path("upload_tmp", "sampleFile.jpeg")
     if not upload_file.exists():
         # Минимальный валидный JPEG-заголовок/маркер для input[type=file]
         upload_file.write_bytes(b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9")

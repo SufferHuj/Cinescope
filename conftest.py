@@ -6,7 +6,7 @@ import random
 import pytest
 from faker import Faker
 
-from utils.data_generator import faker as global_faker
+from utils.generators import faker
 
 pytest_plugins = [
     "fixtures.base_fixtures",
@@ -55,7 +55,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
     random.seed(effective_seed)
     Faker.seed(effective_seed)
-    global_faker.seed_instance(effective_seed)
+    faker.seed_instance(effective_seed)
     config._cinescope_seed = base_seed  # type: ignore[attr-defined]
 
 

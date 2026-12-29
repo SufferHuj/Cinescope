@@ -3,7 +3,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_serializer, model_validator
 
-from constants import Roles
+from enums import Roles
 
 EMAIL_REGEX = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
 

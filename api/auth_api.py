@@ -4,19 +4,18 @@ from typing import Any
 
 import requests
 
-from constants import BASE_URL, LOGIN_ENDPOINT, REGISTER_ENDPOINT
-from custom_requester.custom_requester import (
-    CustomRequester,
+from api.client import (
+    HTTPClient,
     UnexpectedStatusCodeError,
     format_masked_response_preview,
 )
+from config import settings
+from constants import LOGIN_ENDPOINT, REGISTER_ENDPOINT
 
 
-class AuthAPI(CustomRequester):
-    """Класс для работы с API аутентификации."""
-
+class AuthAPI(HTTPClient):
     def __init__(self, session: requests.Session) -> None:
-        super().__init__(session=session, base_url=BASE_URL)
+        super().__init__(session=session, base_url=settings.auth_base_url)
         self.login_payload: dict[str, Any] | None = None
 
     def register_user(self, user_data: Any, expected_status: int | list[int] = 201) -> requests.Response:

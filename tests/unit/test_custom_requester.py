@@ -1,4 +1,4 @@
-"""Unit-тесты HTTP-клиента CustomRequester, AuthAPI и маскировки секретов (без сети)."""
+"""Unit-тесты HTTP-клиента HTTPClient, AuthAPI и маскировки секретов (без сети)."""
 
 import allure
 import pytest
@@ -6,8 +6,8 @@ import requests
 from pydantic import BaseModel
 
 from api.auth_api import AuthAPI
-from custom_requester.custom_requester import (
-    CustomRequester,
+from api.client import (
+    HTTPClient,
     UnexpectedStatusCodeError,
     _mask_headers,
     _mask_sensitive_data,
@@ -22,9 +22,9 @@ class _DummyPayload(BaseModel):
 
 
 @allure.epic("Framework Unit Tests")
-@allure.feature("CustomRequester & Secret Masking")
+@allure.feature("HTTPClient & Secret Masking")
 class TestCustomRequesterUnit:
-    """Модульные проверки логики CustomRequester и AuthAPI с моками HTTP-сессии."""
+    """Модульные проверки логики HTTPClient и AuthAPI с моками HTTP-сессии."""
 
     def test_mask_sensitive_data_nested(self):
         """Рекурсивная маскировка паролей, токенов и данных карт во вложенных структурах."""
@@ -77,7 +77,7 @@ class TestCustomRequesterUnit:
         http_session = requests.Session()
         http_session.headers["Authorization"] = "Bearer existing_token"
 
-        requester = CustomRequester(session=http_session, base_url="https://example.test/")
+        requester = HTTPClient(session=http_session, base_url="https://example.test/")
 
         assert requester.session.headers["Authorization"] == "Bearer existing_token"
         assert requester.base_url == "https://example.test"
@@ -86,7 +86,7 @@ class TestCustomRequesterUnit:
     def test_send_request_serializes_pydantic_and_passes_timeout(self, mocker):
         """Pydantic-модель сериализуется с exclude_unset=True, а timeout передаётся в session.request."""
         http_session = requests.Session()
-        requester = CustomRequester(session=http_session, base_url="https://example.test", timeout=12)
+        requester = HTTPClient(session=http_session, base_url="https://example.test", timeout=12)
 
         fake_response = requests.Response()
         fake_response.status_code = 201
@@ -114,7 +114,7 @@ class TestCustomRequesterUnit:
     def test_send_request_raises_informative_error_on_unexpected_status(self, mocker):
         """При неожиданном HTTP-статусе выбрасывается UnexpectedStatusCodeError с замаскированными секретами."""
         http_session = requests.Session()
-        requester = CustomRequester(session=http_session, base_url="https://example.test")
+        requester = HTTPClient(session=http_session, base_url="https://example.test")
 
         fake_response = requests.Response()
         fake_response.status_code = 403
@@ -135,7 +135,7 @@ class TestCustomRequesterUnit:
     def test_send_request_supports_list_and_none_expected_status(self, mocker):
         """expected_status поддерживает список кодов и None (отключение проверки)."""
         http_session = requests.Session()
-        requester = CustomRequester(session=http_session, base_url="https://example.test")
+        requester = HTTPClient(session=http_session, base_url="https://example.test")
 
         fake_response = requests.Response()
         fake_response.status_code = 409

@@ -11,9 +11,9 @@ from api_models.auth_model import RegisterUserRequest, RegisterUserResponse
 from api_models.movie_model import GetMovieResponse, MovieFilterParams
 from config import Settings
 from conftest import _compute_worker_seed
-from constants import Roles
+from enums import Roles
 from fixtures.base_fixtures import _probe_stage_http
-from utils.data_generator import DataGenerator
+from utils.generators import generate_password
 
 pytestmark = pytest.mark.unit
 
@@ -75,7 +75,7 @@ class TestModelsAndGeneratorsUnit:
     def test_password_generator_always_satisfies_complexity_policy(self):
         """Каждый сгенерированный пароль имеет длину >= 8, заглавную, строчную букву и цифру."""
         for _ in range(50):
-            pwd = DataGenerator.generation_random_password()
+            pwd = generate_password()
             assert len(pwd) >= 8
             assert any(ch in string.ascii_uppercase for ch in pwd)
             assert any(ch in string.ascii_lowercase for ch in pwd)

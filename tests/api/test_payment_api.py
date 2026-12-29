@@ -10,7 +10,7 @@ from api_models.payment_model import (
     PaymentInfo,
 )
 from resources.test_card_data import PaymentCardData
-from utils.data_generator import faker as global_faker
+from utils.generators import faker
 
 
 @allure.epic("Cinescope API")
@@ -114,7 +114,7 @@ class TestPaymentAPI:
         """Попытка оплаты неверным номером карты (INVALID_CARD)."""
         invalid_payment_data = payment_request_data.copy()
         invalid_payment_data["card"] = invalid_payment_data["card"].copy()
-        invalid_payment_data["card"]["cardNumber"] = str(global_faker.random_number(digits=16, fix_len=True))
+        invalid_payment_data["card"]["cardNumber"] = str(faker.random_number(digits=16, fix_len=True))
 
         response = common_user.api.payment_api.create_payment(
             payment_request_data=invalid_payment_data,
@@ -134,10 +134,10 @@ class TestPaymentAPI:
     @pytest.mark.negative
     def test_create_payment_nonexistent_movie(self, common_user):
         """Проверка оплаты несуществующего фильма."""
-        fake_movie_id = global_faker.random_number(digits=6, fix_len=True)
+        fake_movie_id = faker.random_number(digits=6, fix_len=True)
         payment_data = {
             "movieId": fake_movie_id,
-            "amount": global_faker.random_int(min=100, max=10000),
+            "amount": faker.random_int(min=100, max=10000),
             "card": PaymentCardData.VALID_CARD.copy(),
         }
 
@@ -158,7 +158,7 @@ class TestPaymentAPI:
     @pytest.mark.negative
     def test_get_user_payments_by_id_nonexistent_user(self, super_admin):
         """Проверка ошибки при запросе платежей несуществующего пользователя."""
-        fake_user_id = global_faker.uuid4()
+        fake_user_id = faker.uuid4()
         super_admin.api.payment_api.get_user_payments_by_id(
             user_id=fake_user_id,
             expected_status=404,
@@ -167,7 +167,7 @@ class TestPaymentAPI:
     @pytest.mark.negative
     def test_get_user_payments_by_id_unauthorized(self, api_manager: ApiManager):
         """Проверка ошибки 401 при отсутствии авторизации."""
-        fake_user_id = global_faker.uuid4()
+        fake_user_id = faker.uuid4()
         api_manager.payment_api.get_user_payments_by_id(
             user_id=fake_user_id,
             expected_status=401,
@@ -176,7 +176,7 @@ class TestPaymentAPI:
     @pytest.mark.negative
     def test_get_user_payments_by_id_invalid_format(self, super_admin):
         """Проверка ошибки при невалидном формате ID пользователя."""
-        invalid_user_id = global_faker.pystr(min_chars=10, max_chars=20)
+        invalid_user_id = faker.pystr(min_chars=10, max_chars=20)
         super_admin.api.payment_api.get_user_payments_by_id(
             user_id=invalid_user_id,
             expected_status=404,

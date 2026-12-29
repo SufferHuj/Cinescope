@@ -8,7 +8,7 @@ import requests
 from pydantic import BaseModel
 
 from config import settings
-from constants import BASE_URL, GREEN, HEADERS, PURPLE, RED, RESET
+from constants import GREEN, HEADERS, PURPLE, RED, RESET
 
 SENSITIVE_HEADERS = frozenset({"authorization", "cookie", "set-cookie", "x-api-key"})
 SENSITIVE_BODY_KEYS = frozenset(
@@ -64,13 +64,13 @@ def format_masked_response_preview(response: requests.Response, limit: int = 500
     return text[:limit]
 
 
-class CustomRequester:
+class HTTPClient:
     """Базовый HTTP-клиент с логированием запросов/ответов и проверкой статус-кодов."""
 
     def __init__(
         self,
         session: requests.Session,
-        base_url: str = BASE_URL,
+        base_url: str,
         default_headers: dict[str, str] | None = None,
         timeout: int = settings.api_timeout,
     ) -> None:

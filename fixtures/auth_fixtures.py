@@ -7,10 +7,10 @@ import requests
 
 from api.api_manager import ApiManager
 from api_models.auth_model import RegisterUserRequest
-from constants import Roles
+from config import settings
 from entities.user import User
-from resources.user_creds import SuperAdminCreds
-from utils.data_generator import DataGenerator
+from enums import Roles
+from utils.generators import generate_email, generate_name, generate_password
 
 logger = logging.getLogger(__name__)
 
@@ -18,11 +18,11 @@ logger = logging.getLogger(__name__)
 @pytest.fixture(scope="function")
 def test_user() -> RegisterUserRequest:
     """Генерация случайных валидных данных пользователя для тестов."""
-    random_password = DataGenerator.generation_random_password()
+    random_password = generate_password()
 
     return RegisterUserRequest(
-        email=DataGenerator.generation_random_email(),
-        fullName=DataGenerator.generation_random_name(),
+        email=generate_email(),
+        fullName=generate_name(),
         password=random_password,
         passwordRepeat=random_password,
         roles=[Roles.USER],
@@ -32,8 +32,8 @@ def test_user() -> RegisterUserRequest:
 @pytest.fixture(scope="session")
 def super_admin() -> Generator[User, None, None]:
     """Авторизованный пользователь SUPER_ADMIN на время всей тестовой сессии."""
-    user_name = SuperAdminCreds.USERNAME
-    password = SuperAdminCreds.PASSWORD
+    user_name = settings.super_admin_username
+    password = settings.super_admin_password
 
     if not user_name or not password:
         raise ValueError("SUPER_ADMIN_USERNAME и SUPER_ADMIN_PASSWORD должны быть установлены в переменных окружения")
@@ -65,7 +65,6 @@ def registered_user(
 
     created_user = test_user.model_dump()
     created_user["id"] = response_data["id"]
-    created_user["password_plain"] = test_user.password
 
     yield created_user
 

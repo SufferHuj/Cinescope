@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import Boolean, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from db_models.base import Base
+from db.models.base import Base
 
 
 class UserDBModel(Base):

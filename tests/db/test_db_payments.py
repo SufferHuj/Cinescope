@@ -1,124 +1,47 @@
 import allure
 
-from constants import PaymentStatus
-from utils.data_generator import DataGenerator
+from enums import PaymentStatus
 
 
 @allure.epic("Cinescope Database")
 @allure.feature("Payments Table")
 class TestDBPayments:
-    """Тесты для работы с базой данных платежей"""
+    def test_create_payment_success(self, db, payment_test_data):
+        """Новый платёж получает ID."""
+        payment = db.payments.create(payment_test_data)
 
-    def test_create_payment_success(self, db_helper, movie_test_data, payment_test_data):
-        """Тест успешного создания платежа"""
+        assert payment.id is not None
 
-        # Создаем тестового пользователя и фильм
-        user_data = DataGenerator.generate_user_data()
-        created_user = db_helper.users.create_test_user(user_data)
-        created_movie = db_helper.movies.create_test_movie(movie_test_data)
+    def test_get_payment_by_id(self, db, payment_test_data):
+        """Поиск платежа по ID."""
+        created_payment = db.payments.create(payment_test_data)
 
-        # Создаем данные платежа с помощью фикстуры
-        payment_data = payment_test_data(user_id=created_user.id, movie_id=created_movie.id)
+        retrieved_payment = db.payments.get_by_id(created_payment.id)
 
-        payment = db_helper.payments.create_test_payment(payment_data)
+        assert retrieved_payment is not None
+        assert retrieved_payment.id == created_payment.id
 
-        try:
-            # Проверяем, что платеж создан
-            assert payment.id is not None
-        finally:
-            # Удаляем тестовые данные
-            db_helper.cleanup_test_data([payment, created_user, created_movie])
+    def test_create_payment_with_invalid_card_status(self, db, payment_test_data):
+        """Сохранение статуса INVALID_CARD."""
+        payment_test_data["status"] = PaymentStatus.INVALID_CARD
+        created_payment = db.payments.create(payment_test_data)
 
-    def test_get_payment_by_id(self, db_helper, movie_test_data, payment_test_data):
-        """Тест получения существующего платежа по ID"""
+        assert created_payment is not None
+        assert created_payment.status == PaymentStatus.INVALID_CARD
 
-        # Создаем тестового пользователя и фильм
-        user_data = DataGenerator.generate_user_data()
-        created_user = db_helper.users.create_test_user(user_data)
-        created_movie = db_helper.movies.create_test_movie(movie_test_data)
+    def test_create_payment_with_error_status(self, db, payment_test_data):
+        """Сохранение статуса ERROR."""
+        payment_test_data["status"] = PaymentStatus.ERROR
+        created_payment = db.payments.create(payment_test_data)
 
-        # Создаем данные платежа с помощью фикстуры
-        payment_data = payment_test_data(user_id=created_user.id, movie_id=created_movie.id)
+        assert created_payment is not None
+        assert created_payment.status == PaymentStatus.ERROR
 
-        created_payment = db_helper.payments.create_test_payment(payment_data)
+    def test_delete_payment_success(self, db, payment_test_data):
+        """Удалённый платёж больше не находится по ID."""
+        payment = db.payments.create(payment_test_data)
 
-        try:
-            # Получаем платеж по ID
-            retrieved_payment = db_helper.payments.get_payment_by_id(created_payment.id)
+        db.payments.delete(payment)
 
-            # Проверяем, что платеж найден и данные совпадают
-            assert retrieved_payment is not None
-            assert retrieved_payment.id == created_payment.id
-        finally:
-            # Удаляем тестовые данные
-            db_helper.cleanup_test_data([created_payment, created_user, created_movie])
-
-    def test_create_payment_with_invalid_card_status(self, db_helper, movie_test_data, payment_test_data):
-        """Тест создания платежа со статусом INVALID_CARD"""
-
-        # Создаем тестового пользователя и фильм
-        user_data = DataGenerator.generate_user_data()
-        created_user = db_helper.users.create_test_user(user_data)
-        created_movie = db_helper.movies.create_test_movie(movie_test_data)
-
-        # Создаем данные платежа со статусом INVALID_CARD
-        payment_data = payment_test_data(
-            user_id=created_user.id, movie_id=created_movie.id, status=PaymentStatus.INVALID_CARD
-        )
-
-        try:
-            # Создаем платеж
-            created_payment = db_helper.payments.create_test_payment(payment_data)
-
-            # Проверяем, что платеж создан с правильным статусом
-            assert created_payment is not None
-            assert created_payment.status == PaymentStatus.INVALID_CARD
-        finally:
-            # Удаляем тестовые данные
-            db_helper.cleanup_test_data([created_payment, created_user, created_movie])
-
-    def test_create_payment_with_error_status(self, db_helper, movie_test_data, payment_test_data):
-        """Тест создания платежа со статусом ERROR"""
-
-        # Создаем тестового пользователя и фильм
-        user_data = DataGenerator.generate_user_data()
-        created_user = db_helper.users.create_test_user(user_data)
-        created_movie = db_helper.movies.create_test_movie(movie_test_data)
-
-        # Создаем данные платежа со статусом ERROR
-        payment_data = payment_test_data(user_id=created_user.id, movie_id=created_movie.id, status=PaymentStatus.ERROR)
-
-        try:
-            # Создаем платеж
-            created_payment = db_helper.payments.create_test_payment(payment_data)
-
-            # Проверяем, что платеж создан с правильным статусом
-            assert created_payment is not None
-            assert created_payment.status == PaymentStatus.ERROR
-        finally:
-            # Удаляем тестовые данные
-            db_helper.cleanup_test_data([created_payment, created_user, created_movie])
-
-    def test_delete_payment_success(self, db_helper, movie_test_data, payment_test_data):
-        """Тест успешного удаления платежа"""
-
-        # Создаем тестового пользователя и фильм
-        user_data = DataGenerator.generate_user_data()
-        created_user = db_helper.users.create_test_user(user_data)
-        created_movie = db_helper.movies.create_test_movie(movie_test_data)
-
-        # Создаем платеж с помощью фикстуры
-        payment_data = payment_test_data(user_id=created_user.id, movie_id=created_movie.id)
-
-        payment = db_helper.payments.create_test_payment(payment_data)
-
-        try:
-            # Удаляем платеж
-            db_helper.payments.delete_payment(payment)
-
-            # Проверяем, что платеж удален
-            retrieved_payment = db_helper.payments.get_payment_by_id(payment.id)
-            assert retrieved_payment is None
-        finally:
-            # Удаляем оставшиеся тестовые данные
-            db_helper.cleanup_test_data([created_user, created_movie])
+        retrieved_payment = db.payments.get_by_id(payment.id)
+        assert retrieved_payment is None
