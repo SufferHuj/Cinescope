@@ -60,7 +60,7 @@ class TestCiSummaryUnit:
 
         markdown = build_markdown_summary(
             tmp_path,
-            branch="vb1",
+            branch="main",
             event_name="push",
             job_results={
                 "JOB_RESULT_UNIT": "success",
@@ -79,7 +79,7 @@ class TestCiSummaryUnit:
         """Для ночного запуска по расписанию (schedule) отображается режим Schedule + обновление Pages."""
         markdown = build_markdown_summary(
             tmp_path,
-            branch="vb1",
+            branch="main",
             event_name="schedule",
             job_results={
                 "JOB_RESULT_UNIT": "success",

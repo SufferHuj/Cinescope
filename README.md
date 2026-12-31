@@ -1,6 +1,6 @@
 # Cinescope
 
-[![CI](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml/badge.svg?branch=vb1)](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml)
+[![CI](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml)
 [![Allure Report](https://img.shields.io/badge/Allure-Report-FF6C37)](https://sufferhuj.github.io/Cinescope/)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 
@@ -82,7 +82,7 @@ Run the separate DemoQA practice suite with `python -m pytest -m demoqa`.
 
 ## CI and reports
 
-On every push to `vb1`, [GitHub Actions](.github/workflows/ci.yml) runs Ruff, mypy, unit tests, and local database tests. Scheduled runs and manual runs with `run_stage` enabled also include API, E2E, and UI tests. The [Allure report](https://sufferhuj.github.io/Cinescope/) updates after each full run.
+On every push to `main`, [GitHub Actions](.github/workflows/ci.yml) runs Ruff, mypy, unit tests, and local database tests. Scheduled runs and manual runs with `run_stage` enabled also include API, E2E, and UI tests. The [Allure report](https://sufferhuj.github.io/Cinescope/) updates after each full run.
 
 If staging is unavailable, pytest marks the affected tests as `SKIPPED`. An unexpected pass on a test marked `xfail(strict=True)` fails the run.
 
@@ -202,7 +202,7 @@ python -m pytest tests/ui --headed                   # UI с окном брау
 
 ## CI и отчёты
 
-При каждом push в `vb1` [GitHub Actions](.github/workflows/ci.yml) запускает Ruff, mypy, модульные тесты и проверки локальной БД. По расписанию или при ручном запуске с `run_stage` добавляются API, E2E и UI. [Отчёт Allure](https://sufferhuj.github.io/Cinescope/) обновляется после полного прогона.
+При каждом push в `main` [GitHub Actions](.github/workflows/ci.yml) запускает Ruff, mypy, модульные тесты и проверки локальной БД. По расписанию или при ручном запуске с `run_stage` добавляются API, E2E и UI. [Отчёт Allure](https://sufferhuj.github.io/Cinescope/) обновляется после полного прогона.
 
 Если стенд недоступен, зависимые тесты получают статус `SKIPPED`. Неожиданный успех теста с `xfail(strict=True)` завершает прогон с ошибкой.
 
