@@ -14,8 +14,6 @@ def test_checkbox_visibility(page: Page):
     expect(page.locator("span.rct-title").filter(has_text="Desktop")).to_be_visible()
     expect(page.locator("span.rct-title").filter(has_text="Commands")).not_to_be_visible()
 
-    page.screenshot(path="screenshots/test_checkbox_1.png")
-
 
 def test_checkbox_select_all(page: Page):
     """Тест выбора всех чекбоксов"""
@@ -48,8 +46,6 @@ def test_checkbox_select_all(page: Page):
     result_items = page.locator("#result .text-success")
     expect(result_items).to_have_text(expected)
 
-    page.screenshot(path="screenshots/test_checkbox_2.png")
-
 
 def test_checkbox_select_desktop(page: Page):
     """Тест выбора чекбоксов через Expand all"""
@@ -63,8 +59,6 @@ def test_checkbox_select_desktop(page: Page):
 
     expect(page.locator("#result")).to_be_visible()
     expect(page.locator("#result span")).to_have_text(["You have selected :", "desktop", "notes", "commands"])
-
-    page.screenshot(path="screenshots/test_checkbox_3.png")
 
 
 def test_checkbox_select_downloads_word(page: Page):
@@ -84,5 +78,3 @@ def test_checkbox_select_downloads_word(page: Page):
     page.locator("span.rct-title").filter(has_text="Word File.doc").click()
 
     expect(page.locator("#result")).to_contain_text("wordFile")
-
-    page.screenshot(path="screenshots/test_checkbox_4.png")

@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy import Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from db_models.base import Base
+from db.models.base import Base
 
 
 class GenreDBModel(Base):

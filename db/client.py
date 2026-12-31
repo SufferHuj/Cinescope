@@ -4,7 +4,6 @@ from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import URL
-from sqlalchemy.orm import Session, sessionmaker
 
 from config import settings
 
@@ -52,24 +51,7 @@ def get_engine() -> Engine:
     )
 
 
-@lru_cache(maxsize=1)
-def get_session_factory() -> sessionmaker[Session]:
-    """Возвращает фабрику сессий SQLAlchemy."""
-    return sessionmaker(autocommit=False, autoflush=False, bind=get_engine())
-
-
-def get_db_session() -> Session:
-    """Создаёт новую сессию БД."""
-    return get_session_factory()()
-
-
 if __name__ == "__main__":
-    session = get_db_session()
-    try:
-        session.execute(text("SELECT 1"))
-        print(
-            f"[OK] Database connection successful (ENV={settings.env}): "
-            f"{settings.active_db_host}:{settings.active_db_port}/{settings.active_db_name}"
-        )
-    finally:
-        session.close()
+    with get_engine().connect() as connection:
+        connection.execute(text("SELECT 1"))
+        print(f"[OK] PostgreSQL ({settings.env}): {settings.active_db_host}:{settings.active_db_port}")

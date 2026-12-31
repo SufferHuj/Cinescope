@@ -35,5 +35,3 @@ def test_slider_move(page: Page):
     # Значение в 0
     page.get_by_role("slider").fill("0")
     expect(slider_value).to_have_value("0")
-
-    page.screenshot(path="screenshots/test_slider.png")

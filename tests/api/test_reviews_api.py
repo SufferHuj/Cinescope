@@ -9,7 +9,7 @@ from api_models.review_model import (
     HideShowReviewResponse,
     UpdateReviewResponse,
 )
-from utils.data_generator import faker as global_faker
+from utils.generators import faker
 
 
 @allure.epic("Cinescope API")
@@ -67,8 +67,8 @@ class TestReviewsAPI:
         CreateReviewResponse(**create_response.json())
 
         updated_review_data = {
-            "rating": global_faker.random_int(min=1, max=5),
-            "text": f"Обновленный тестовый отзыв - {global_faker.text(max_nb_chars=50)}",
+            "rating": faker.random_int(min=1, max=5),
+            "text": f"Обновленный тестовый отзыв - {faker.text(max_nb_chars=50)}",
         }
 
         response = common_user.api.reviews_api.update_review(
@@ -130,7 +130,7 @@ class TestReviewsAPI:
     @pytest.mark.negative
     def test_get_movie_reviews_not_found(self, api_manager: ApiManager):
         """Получение отзывов для несуществующего фильма."""
-        nonexistent_movie_id = global_faker.random_number(digits=6, fix_len=True)
+        nonexistent_movie_id = faker.random_number(digits=6, fix_len=True)
         api_manager.reviews_api.get_movie_reviews(
             movie_id=nonexistent_movie_id,
             expected_status=404,
@@ -148,7 +148,7 @@ class TestReviewsAPI:
     @pytest.mark.negative
     def test_create_review_movie_not_found(self, common_user, review_data):
         """Создание отзыва для несуществующего фильма."""
-        fake_movie_id = global_faker.random_number(digits=6, fix_len=True)
+        fake_movie_id = faker.random_number(digits=6, fix_len=True)
         common_user.api.reviews_api.create_review(
             movie_id=fake_movie_id,
             review_data=review_data,
@@ -225,7 +225,7 @@ class TestReviewsAPI:
     @pytest.mark.negative
     def test_update_review_not_found(self, common_user, review_data):
         """Редактирование отзыва для несуществующего фильма."""
-        nonexistent_movie_id = global_faker.random_number(digits=6, fix_len=True)
+        nonexistent_movie_id = faker.random_number(digits=6, fix_len=True)
         common_user.api.reviews_api.update_review(
             movie_id=nonexistent_movie_id,
             review_data=review_data,

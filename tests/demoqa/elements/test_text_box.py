@@ -17,5 +17,3 @@ def test_text_box(page: Page):
     expect(page.locator("#output #email")).to_have_text("Email:test@qa.com")
     expect(page.locator("#output #currentAddress")).to_have_text("Current Address :Phuket, Thalang 99")
     expect(page.locator("#output #permanentAddress")).to_have_text("Permananet Address :Moscow, Mashkova 1")
-
-    page.screenshot(path="screenshots/test_text_box.png")

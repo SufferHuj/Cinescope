@@ -2,15 +2,13 @@ from typing import Any
 
 import requests
 
-from constants import PAYMENT_API_BASE_URL
-from custom_requester.custom_requester import CustomRequester
+from api.client import HTTPClient
+from config import settings
 
 
-class PaymentAPI(CustomRequester):
-    """Класс для работы с API платежей."""
-
+class PaymentAPI(HTTPClient):
     def __init__(self, session: requests.Session) -> None:
-        super().__init__(session=session, base_url=PAYMENT_API_BASE_URL)
+        super().__init__(session=session, base_url=settings.payment_base_url)
 
     def create_payment(
         self,

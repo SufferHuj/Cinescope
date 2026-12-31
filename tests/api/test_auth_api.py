@@ -4,7 +4,7 @@ import pytest
 from api.api_manager import ApiManager
 from api_models.auth_model import ErrorResponse, LoginUserResponse, RegisterUserResponse
 from entities.user import User
-from utils.data_generator import DataGenerator
+from utils.generators import generate_email, generate_name, generate_password
 
 
 @allure.epic("Cinescope API")
@@ -50,7 +50,7 @@ class TestAuthAPI:
         """Проверка авторизации с невалидным паролем."""
         login_data = {
             "email": registered_user["email"],
-            "password": DataGenerator.generation_random_password(),
+            "password": generate_password(),
         }
 
         response = api_manager.auth_api.login_user(login_data, expected_status=401)
@@ -63,7 +63,7 @@ class TestAuthAPI:
     def test_login_with_invalid_login(self, api_manager: ApiManager, registered_user):
         """Проверка авторизации с несуществующим email."""
         login_data = {
-            "email": DataGenerator.generation_random_email(),
+            "email": generate_email(),
             "password": registered_user["password"],
         }
 
@@ -85,10 +85,10 @@ class TestAuthAPI:
     @pytest.mark.negative
     def test_register_duplicate_email(self, api_manager: ApiManager, registered_user):
         """Попытка повторной регистрации на уже занятый email возвращает 409 Conflict."""
-        password = DataGenerator.generation_random_password()
+        password = generate_password()
         duplicate_payload = {
             "email": registered_user["email"],
-            "fullName": DataGenerator.generation_random_name(),
+            "fullName": generate_name(),
             "password": password,
             "passwordRepeat": password,
         }
@@ -102,10 +102,10 @@ class TestAuthAPI:
     @pytest.mark.negative
     def test_register_password_mismatch(self, api_manager: ApiManager):
         """Регистрация с несовпадающими password и passwordRepeat возвращает 400 Bad Request."""
-        password = DataGenerator.generation_random_password()
+        password = generate_password()
         payload = {
-            "email": DataGenerator.generation_random_email(),
-            "fullName": DataGenerator.generation_random_name(),
+            "email": generate_email(),
+            "fullName": generate_name(),
             "password": password,
             "passwordRepeat": f"{password}!",
         }
@@ -120,8 +120,8 @@ class TestAuthAPI:
     def test_register_weak_password(self, api_manager: ApiManager):
         """Регистрация со слабым паролем (<8 символов, без заглавной буквы) возвращает 400 Bad Request."""
         payload = {
-            "email": DataGenerator.generation_random_email(),
-            "fullName": DataGenerator.generation_random_name(),
+            "email": generate_email(),
+            "fullName": generate_name(),
             "password": "123",
             "passwordRepeat": "123",
         }

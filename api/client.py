@@ -8,7 +8,7 @@ import requests
 from pydantic import BaseModel
 
 from config import settings
-from constants import BASE_URL, GREEN, HEADERS, PURPLE, RED, RESET
+from constants import GREEN, HEADERS, PURPLE, RED, RESET
 
 SENSITIVE_HEADERS = frozenset({"authorization", "cookie", "set-cookie", "x-api-key"})
 SENSITIVE_BODY_KEYS = frozenset(
@@ -51,13 +51,26 @@ def _mask_headers(headers: Any) -> str:
     return " \\ ".join(masked)
 
 
-class CustomRequester:
+def format_masked_response_preview(response: requests.Response, limit: int = 500) -> str:
+    """Возвращает безопасное (с замаскированными секретами) превью тела ответа для логов и исключений."""
+    try:
+        if response.content:
+            masked_json = _mask_sensitive_data(response.json())
+            text = json.dumps(masked_json, ensure_ascii=False)
+        else:
+            text = response.text
+    except (ValueError, json.JSONDecodeError):
+        text = response.text
+    return text[:limit]
+
+
+class HTTPClient:
     """Базовый HTTP-клиент с логированием запросов/ответов и проверкой статус-кодов."""
 
     def __init__(
         self,
         session: requests.Session,
-        base_url: str = BASE_URL,
+        base_url: str,
         default_headers: dict[str, str] | None = None,
         timeout: int = settings.api_timeout,
     ) -> None:
@@ -114,7 +127,7 @@ class CustomRequester:
                 tuple(expected_status) if isinstance(expected_status, (list, tuple)) else (expected_status,)
             )
             if response.status_code not in expected_codes:
-                response_preview = response.text[:500]
+                response_preview = format_masked_response_preview(response)
                 raise UnexpectedStatusCodeError(
                     f"Unexpected status code for {method} {url}: "
                     f"got {response.status_code}, expected {expected_status}. "

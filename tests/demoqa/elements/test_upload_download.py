@@ -2,7 +2,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, expect
 
-from utils.tools import Tools
+from utils.artifacts import artifact_path, timestamp
 
 
 def test_download_file(page: Page):
@@ -14,7 +14,7 @@ def test_download_file(page: Page):
         page.locator("#downloadButton").click()
     download = d.value
     filename = download.suggested_filename
-    dest = Tools.files_dir("downloads", f"{Tools.get_timestamp()}_{filename}")
+    dest = artifact_path("downloads", f"{timestamp()}_{filename}")
     download.save_as(str(dest))
 
     assert Path(dest).exists()
@@ -26,11 +26,9 @@ def test_upload_file(page: Page):
 
     page.goto("https://demoqa.com/upload-download")
 
-    tmp_file = Tools.files_dir("upload_tmp", "sample_upload.txt")
+    tmp_file = artifact_path("upload_tmp", "sample_upload.txt")
     Path(tmp_file).write_text("sample content")
 
     page.set_input_files("#uploadFile", str(tmp_file))
     expect(page.locator("#uploadedFilePath")).to_be_visible()
     expect(page.locator("#uploadedFilePath")).to_contain_text("sample_upload.txt")
-
-    page.screenshot(path="screenshots/test_upload_download.png")

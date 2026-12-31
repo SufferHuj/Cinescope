@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from entities.user import User
-from utils.data_generator import faker as global_faker
+from utils.generators import faker
 
 logger = logging.getLogger(__name__)
 
@@ -17,10 +17,10 @@ def movie_data() -> dict[str, Any]:
     locations = ["MSK", "SPB"]
 
     return {
-        "name": f"Тестовое кино - {global_faker.catch_phrase()} {global_faker.random_number(digits=4)}",
-        "imageUrl": global_faker.image_url(),
+        "name": f"Тестовое кино - {faker.catch_phrase()} {faker.random_number(digits=4)}",
+        "imageUrl": faker.image_url(),
         "price": random.randint(50, 500),
-        "description": global_faker.text(max_nb_chars=150),
+        "description": faker.text(max_nb_chars=150),
         "location": random.choice(locations),
         "published": True,
         "genreId": random.randint(1, 10),

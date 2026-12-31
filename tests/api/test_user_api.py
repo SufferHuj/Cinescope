@@ -8,7 +8,7 @@ from api_models.user_model import (
     GetUsersResponse,
     UpdateUserResponse,
 )
-from utils.data_generator import DataGenerator
+from utils.generators import generate_uuid
 
 
 @allure.epic("Cinescope API")
@@ -100,8 +100,28 @@ class TestUserAPI:
         [
             ({"page_size": -1}, 400),
             ({"page": -1}, 400),
-            ({"roles": ["INVALID_ROLE"]}, [400, 500]),
-            ({"created_at": "invalid_sort"}, [400, 500]),
+            pytest.param(
+                {"roles": ["INVALID_ROLE"]},
+                400,
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    reason=(
+                        "BUG-06: GET /user падает с 500 Internal Server Error "
+                        "при невалидном значении фильтра roles вместо 400 Bad Request"
+                    ),
+                ),
+            ),
+            pytest.param(
+                {"created_at": "invalid_sort"},
+                400,
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    reason=(
+                        "BUG-06: GET /user падает с 500 Internal Server Error "
+                        "при невалидном параметре сортировки createdAt вместо 400 Bad Request"
+                    ),
+                ),
+            ),
         ],
         ids=["negative_page_size", "negative_page", "invalid_role", "invalid_created_at"],
     )
@@ -120,7 +140,7 @@ class TestUserAPI:
     )
     def test_get_user_not_found(self, super_admin):
         """Запрос несуществующего пользователя по UUID должен возвращать 404 Not Found."""
-        non_existent_id = DataGenerator.generation_random_uuid()
+        non_existent_id = generate_uuid()
 
         response = super_admin.api.user_api.get_user(non_existent_id, expected_status=404)
         error_data = ErrorResponse(**response.json())

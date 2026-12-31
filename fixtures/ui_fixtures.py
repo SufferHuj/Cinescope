@@ -1,18 +1,21 @@
 """Фикстуры Playwright для UI-тестов с поддержкой headless/CI и сохранением артефактов только при падении."""
 
+import json
 import re
 from collections.abc import Generator
+from typing import Any
 
 import allure
 import pytest
-from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Page, Route, sync_playwright
 
 from config import settings
-from utils.tools import Tools
+from entities.user import User
+from utils.artifacts import artifact_path, timestamp
 
 
 @pytest.hookimpl(hookwrapper=True, tryfirst=True)
-def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Generator[None, None, None]:
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]) -> Generator[None, Any, None]:
     """Сохраняет результат фаз setup/call на объекте теста для условного сохранения скриншота и trace."""
     outcome = yield
     report = outcome.get_result()
@@ -61,7 +64,7 @@ def context(browser: Browser, request: pytest.FixtureRequest) -> Generator[Brows
 
     if _is_test_failed(request.node):
         safe_name = _safe_artifact_name(request.node.name)
-        trace_path = Tools.files_dir("playwright_trace", f"trace_{safe_name}_{Tools.get_timestamp()}.zip")
+        trace_path = artifact_path("playwright_trace", f"trace_{safe_name}_{timestamp()}.zip")
         browser_context.tracing.stop(path=str(trace_path))
         allure.attach.file(
             str(trace_path),
@@ -82,7 +85,7 @@ def page(context: BrowserContext, request: pytest.FixtureRequest) -> Generator[P
 
     if _is_test_failed(request.node) and not browser_page.is_closed():
         safe_name = _safe_artifact_name(request.node.name)
-        screenshot_path = Tools.files_dir("screenshots", f"fail_{safe_name}_{Tools.get_timestamp()}.png")
+        screenshot_path = artifact_path("screenshots", f"fail_{safe_name}_{timestamp()}.png")
         png_bytes = browser_page.screenshot(path=str(screenshot_path), full_page=True)
         allure.attach(
             png_bytes,
@@ -92,3 +95,43 @@ def page(context: BrowserContext, request: pytest.FixtureRequest) -> Generator[P
 
     if not browser_page.is_closed():
         browser_page.close()
+
+
+@pytest.fixture(scope="function")
+def authenticated_page(context: BrowserContext, page: Page, common_user: User) -> Page:
+    """Страница Playwright с мгновенной авторизацией через API (без прохождения UI-формы `/login`).
+
+    Фронтенд Cinescope хранит `accessToken` только в in-memory замыкании JS и при каждом
+    открытии страницы (`page.goto`) запрашивает сессию через `GET /refresh-tokens`.
+    Перехват этого запроса и возврат реального API-ответа логина `common_user` позволяет
+    напрямую открывать любые защищённые страницы (`/movies/{id}`, `/payment`, `/profile`)
+    уже авторизованным пользователем.
+    """
+    session_payload = common_user.api.auth_api.login_payload
+    if session_payload is None:
+        common_user.api.auth_api.authenticate(common_user.creds)
+        session_payload = common_user.api.auth_api.login_payload
+
+    assert session_payload is not None, "Не удалось получить payload сессии для authenticated_page"
+    ui_origin = settings.ui_base_url.rstrip("/")
+    cors_headers = {
+        "Access-Control-Allow-Origin": ui_origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    }
+    serialized_body = json.dumps(session_payload)
+
+    def _fulfill_refresh_tokens(route: Route) -> None:
+        if route.request.method == "OPTIONS":
+            route.fulfill(status=204, headers=cors_headers)
+            return
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            headers=cors_headers,
+            body=serialized_body,
+        )
+
+    context.route("**/refresh-tokens*", _fulfill_refresh_tokens)
+    return page

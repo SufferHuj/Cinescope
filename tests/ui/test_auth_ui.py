@@ -6,7 +6,7 @@ from playwright.sync_api import Page
 
 from entities.user import User
 from ui_models import LoginPage, RegisterPage
-from utils.data_generator import DataGenerator
+from utils.generators import generate_email, generate_name, generate_password
 
 pytestmark = pytest.mark.ui
 
@@ -27,9 +27,9 @@ class TestAuthUI:
         register_page = RegisterPage(page)
         login_page = LoginPage(page)
 
-        full_name = DataGenerator.generation_random_name()
-        email = DataGenerator.generation_random_email()
-        password = DataGenerator.generation_random_password()
+        full_name = generate_name()
+        email = generate_email()
+        password = generate_password()
 
         register_page.open_register()
         register_page.register(full_name=full_name, email=email, password=password)

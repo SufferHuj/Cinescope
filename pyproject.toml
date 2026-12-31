@@ -15,7 +15,6 @@ dependencies = [
     "pytest>=8.3.5",
     "pytest-html>=4.1.1",
     "pytest-mock>=3.14.0",
-    "pytest-playwright>=0.7.1",
     "pytest-rerunfailures>=16.0.0",
     "pytest-xdist>=3.6.1",
     "python-dotenv>=1.1.0",
@@ -25,13 +24,16 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "mypy>=1.13.0",
+    "pre-commit>=4.0.0",
     "ruff>=0.11.0",
+    "types-requests>=2.32.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--color=yes --strict-markers --tb=short -m 'not demoqa'"
+addopts = "--color=yes --strict-markers --tb=short -p no:playwright -m 'not demoqa'"
 markers = [
     "unit: быстрые модульные тесты самого фреймворка (без сети и БД)",
     "smoke: быстрые критические тесты",
@@ -71,3 +73,18 @@ ignore = ["B008"]
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+
+[tool.mypy]
+python_version = "3.10"
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+exclude = [
+    "^\\.venv/",
+    "^PydanticExamples/",
+    "^files/",
+    "^screenshots/",
+]

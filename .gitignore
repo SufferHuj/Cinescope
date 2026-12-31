@@ -40,5 +40,4 @@ screenshots/
 files/
 
 # Local sandbox / examples
-db_requester/sql_alchemy_client_simple_example.py
 PydanticExamples/

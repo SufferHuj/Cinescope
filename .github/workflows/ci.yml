@@ -2,9 +2,12 @@ name: Cinescope QA Automation CI
 
 on:
   push:
-    branches: [main, w_b_2, vb1]
+    branches: [main, vb1]
   pull_request:
     branches: [main]
+  schedule:
+    # Полный ночной регрессионный прогон раз в 3 суток (21:17 UTC = 00:17 МСК / 04:17 UTC+7)
+    - cron: "17 21 */3 * *"
   workflow_dispatch:
     inputs:
       run_stage:
@@ -20,14 +23,14 @@ on:
 
 jobs:
   lint-and-unit:
-    name: "Ruff Lint & Framework Unit Tests"
+    name: "Ruff, Mypy & Framework Unit Tests"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: "pip"
@@ -43,8 +46,18 @@ jobs:
       - name: Check Ruff formatting
         run: ruff format --check .
 
+      - name: Run Mypy static type checker
+        run: mypy .
+
       - name: Run framework unit tests
         run: pytest -m unit -v --alluredir=allure-results-unit
+
+      - name: Upload Unit Allure results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-results-unit
+          path: allure-results-unit
 
   db-local:
     name: "Database Suite (Local PostgreSQL 16)"
@@ -66,10 +79,10 @@ jobs:
           --health-retries=10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: "pip"
@@ -98,19 +111,18 @@ jobs:
 
       - name: Upload DB Allure results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: allure-results-db-local
           path: allure-results-db
 
-  stage-e2e:
-    name: "Stage API, E2E & UI Tests"
+  stage-api-e2e:
+    name: "Stage API & API-DB E2E Tests"
     runs-on: ubuntu-latest
     needs: lint-and-unit
-    if: github.event_name == 'workflow_dispatch' && inputs.run_stage
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_stage) || github.event_name == 'schedule'
     env:
       ENV: stage
-      UI_HEADLESS: "true"
       SUPER_ADMIN_USERNAME: ${{ secrets.SUPER_ADMIN_USERNAME }}
       SUPER_ADMIN_PASSWORD: ${{ secrets.SUPER_ADMIN_PASSWORD }}
       DB_MOVIES_HOST: ${{ secrets.DB_MOVIES_HOST }}
@@ -118,13 +130,56 @@ jobs:
       DB_MOVIES_NAME: ${{ secrets.DB_MOVIES_NAME }}
       DB_MOVIES_USERNAME: ${{ secrets.DB_MOVIES_USERNAME }}
       DB_MOVIES_PASSWORD: ${{ secrets.DB_MOVIES_PASSWORD }}
-      TEST_SEED: ${{ inputs.seed }}
+      TEST_SEED: ${{ inputs.seed || '' }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run API and API-DB E2E suites in parallel
+        run: pytest -m "(api or e2e) and not ui" -n 4 -v --alluredir=allure-results-api --html=reports/stage-api-report.html --self-contained-html
+
+      - name: Upload Stage API Allure results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-results-stage-api
+          path: allure-results-api
+
+      - name: Upload Stage API HTML report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stage-api-html-report
+          path: reports/
+
+  stage-ui:
+    name: "Stage UI Playwright Tests"
+    runs-on: ubuntu-latest
+    needs: lint-and-unit
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_stage) || github.event_name == 'schedule'
+    env:
+      ENV: stage
+      UI_HEADLESS: "true"
+      SUPER_ADMIN_USERNAME: ${{ secrets.SUPER_ADMIN_USERNAME }}
+      SUPER_ADMIN_PASSWORD: ${{ secrets.SUPER_ADMIN_PASSWORD }}
+      TEST_SEED: ${{ inputs.seed || '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: "pip"
@@ -135,18 +190,143 @@ jobs:
           pip install -r requirements.txt
           python -m playwright install --with-deps chromium
 
-      - name: Run API and API-DB E2E suites in parallel
-        run: pytest -m "api or e2e" -n 4 -v --alluredir=allure-results --html=reports/stage-api-report.html --self-contained-html
-
       - name: Run UI Playwright suite
-        run: pytest -m ui -v --alluredir=allure-results --html=reports/stage-ui-report.html --self-contained-html
+        run: pytest -m ui -v --alluredir=allure-results-ui --html=reports/stage-ui-report.html --self-contained-html
 
-      - name: Upload Stage Allure & HTML artifacts
+      - name: Upload Stage UI Allure results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: stage-test-reports
+          name: allure-results-stage-ui
+          path: allure-results-ui
+
+      - name: Upload Stage UI HTML & Failure Traces
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stage-ui-html-and-traces
           path: |
-            allure-results/
             reports/
             files/
+
+  ci-summary:
+    name: "CI Execution Summary"
+    runs-on: ubuntu-latest
+    needs: [lint-and-unit, db-local, stage-api-e2e, stage-ui]
+    if: always() && needs.lint-and-unit.result != 'cancelled'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download Allure result artifacts by suite
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: allure-results-*
+          path: allure-by-suite
+          merge-multiple: false
+
+      - name: Write Markdown summary to $GITHUB_STEP_SUMMARY
+        env:
+          JOB_RESULT_UNIT: ${{ needs.lint-and-unit.result }}
+          JOB_RESULT_DB: ${{ needs.db-local.result }}
+          JOB_RESULT_STAGE_API: ${{ needs.stage-api-e2e.result }}
+          JOB_RESULT_STAGE_UI: ${{ needs.stage-ui.result }}
+        run: python3 utils/ci_summary.py allure-by-suite >> "$GITHUB_STEP_SUMMARY"
+
+  allure-pages:
+    name: "Publish Live Allure Report (GitHub Pages)"
+    runs-on: ubuntu-latest
+    needs: [lint-and-unit, db-local, stage-api-e2e, stage-ui]
+    if: >-
+      always() &&
+      github.event_name != 'pull_request' &&
+      needs.lint-and-unit.result == 'success' &&
+      needs.db-local.result == 'success' &&
+      (needs.stage-api-e2e.result == 'success' || needs.stage-api-e2e.result == 'failure') &&
+      (needs.stage-ui.result == 'success' || needs.stage-ui.result == 'failure')
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download all Allure result artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: allure-results-*
+          path: allure-results-merged
+          merge-multiple: true
+
+      - name: Restore Allure trend history from previous GitHub Pages deploy
+        run: |
+          mkdir -p allure-results-merged/history
+          BASE_URL="https://sufferhuj.github.io/Cinescope/history"
+          for f in history.json history-trend.json categories-trend.json duration-trend.json retry-trend.json; do
+            curl -fsSL "${BASE_URL}/${f}" -o "allure-results-merged/history/${f}" || rm -f "allure-results-merged/history/${f}"
+          done
+
+      - name: Add Allure environment, executor, and defect categories metadata
+        run: |
+          cat <<EOF > allure-results-merged/environment.properties
+          Project=Cinescope QA Automation Framework
+          Branch=${GITHUB_REF_NAME}
+          Trigger=${GITHUB_EVENT_NAME}
+          Python=3.12
+          Stack=Pytest + Playwright + Pydantic v2 + SQLAlchemy 2.0 + PostgreSQL 16
+          EOF
+
+          cat <<EOF > allure-results-merged/executor.json
+          {
+            "name": "GitHub Actions",
+            "type": "github",
+            "buildOrder": ${GITHUB_RUN_NUMBER},
+            "buildName": "GitHub Actions Run #${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME})",
+            "buildUrl": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
+            "reportUrl": "https://sufferhuj.github.io/Cinescope/"
+          }
+          EOF
+
+          cat <<'EOF' > allure-results-merged/categories.json
+          [
+            {
+              "name": "Documented Backend Defects (xfail strict)",
+              "matchedStatuses": ["skipped"],
+              "messageRegex": ".*BUG-0[1-9].*"
+            },
+            {
+              "name": "Assertion / Contract Mismatches",
+              "matchedStatuses": ["failed"]
+            },
+            {
+              "name": "Infrastructure / Broken Errors",
+              "matchedStatuses": ["broken"]
+            }
+          ]
+          EOF
+
+      - name: Install Allure CLI and build HTML report
+        run: |
+          ALLURE_VERSION="2.32.0"
+          curl -fsSL "https://github.com/allure-framework/allure2/releases/download/${ALLURE_VERSION}/allure-${ALLURE_VERSION}.tgz" -o allure.tgz
+          sudo tar -xzf allure.tgz -C /opt/
+          sudo ln -sf "/opt/allure-${ALLURE_VERSION}/bin/allure" /usr/local/bin/allure
+          allure --version
+          allure generate allure-results-merged --clean -o allure-report
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Allure report as Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: allure-report
+
+      - name: Deploy Allure report to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -2,15 +2,13 @@ from typing import Any
 
 import requests
 
-from constants import BASE_URL
-from custom_requester.custom_requester import CustomRequester
+from api.client import HTTPClient
+from config import settings
 
 
-class UserAPI(CustomRequester):
-    """Класс для работы с API пользователей."""
-
+class UserAPI(HTTPClient):
     def __init__(self, session: requests.Session) -> None:
-        super().__init__(session=session, base_url=BASE_URL)
+        super().__init__(session=session, base_url=settings.auth_base_url)
 
     def get_user(self, user_locator: str, expected_status: int | list[int] = 200) -> requests.Response:
         """Получение информации о пользователе по ID или email."""

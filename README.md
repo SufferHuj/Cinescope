@@ -1,192 +1,241 @@
-# Cinescope — QA Automation Framework (API • Database • UI • E2E)
+# Cinescope
 
-[![CI](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml/badge.svg)](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Pytest](https://img.shields.io/badge/Pytest-8.3-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org/)
-[![Playwright](https://img.shields.io/badge/Playwright-Python-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev/python/)
-[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00)](https://www.sqlalchemy.org/)
-[![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063)](https://docs.pydantic.dev/)
-[![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml/badge.svg?branch=vb1)](https://github.com/SufferHuj/Cinescope/actions/workflows/ci.yml)
+[![Allure Report](https://img.shields.io/badge/Allure-Report-FF6C37)](https://sufferhuj.github.io/Cinescope/)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 
-Многоуровневый фреймворк автоматизации тестирования веб-сервиса онлайн-кинотеатра **Cinescope** (микросервисы `Auth`, `Movies / Genres / Reviews`, `Payments`, БД `PostgreSQL` и веб-интерфейс на `React`).
+**English** · [Русский](#ru)
 
----
+Automated tests for Cinescope, an online cinema platform, cover the REST API, PostgreSQL records, and browser workflows from registration to ticket purchase.
 
-## Ключевые инженерные решения
+**Stack** — pytest, Requests, Pydantic, SQLAlchemy, PostgreSQL 16, Playwright, Docker.
 
-- **4 уровня тестирования** в единой архитектуре:
-  1. **Unit (`tests/unit/`)** — самопроверка фреймворка без сети и БД (`< 0.1 с`): маскировка секретов, HTTP-клиент с моками, Pydantic-валидаторы, генераторы данных, переключение профилей окружений.
-  2. **Database (`tests/db/`)** — прямое тестирование таблиц, ограничений целостности (`UNIQUE`, `FK ON DELETE CASCADE`) и транзакций через доменные репозитории на **SQLAlchemy 2.0**. Работает как против `stage`, так и полностью автономно в локальном **Docker PostgreSQL 16**.
-  3. **REST API (`tests/api/`)** — контрактное и функциональное тестирование 3 микросервисов с валидацией схем через **Pydantic v2** и проверкой ролевой модели (`GUEST`, `USER`, `ADMIN`, `SUPER_ADMIN`).
-  4. **E2E & UI (`tests/e2e/`, `tests/ui/`)** — сквозные тесты консистентности **API ↔ PostgreSQL** и браузерные сценарии на **Playwright** (Page Object Model поверх `data-qa-id`).
-- **Независимость от внешнего стенда**: профили `ENV=local|stage` (`pydantic-settings`). На каждый push в GitHub Actions запускаются `ruff`, `unit` и `db` на локальном контейнере PostgreSQL со схемой стенда; при недоступности внешнего `stage` срабатывает session health-check с информативным `SKIPPED` вместо лавины `ConnectionError`.
-- **Безопасность и наблюдаемость**: автоматическая рекурсивная маскировка `Authorization`, `Cookie`, паролей, JWT-токенов и номеров карт в консольных curl-логах и вложениях **Allure**; скриншоты и `trace.zip` Playwright сохраняются и прикрепляются к отчёту **только при падении теста**.
-- **Скорость и параллелизм**: session-аутентификация администратора с защитой от гонки записи токенов между воркерами `pytest-xdist` сократила время прогона API-сьюта со **150 с до ~38 с** (`-n 4`), а все фикстуры и тесты гарантированно очищают созданные данные в `teardown`.
-- **Воспроизводимость**: каждый запуск фиксирует и выводит в заголовок сессии `seed` для `random` и `Faker` (`pytest --seed=<N>`).
+## Test suites
 
----
+| Suite | What it checks |
+| --- | --- |
+| [Unit](tests/unit/) | HTTP client, secret masking, and test data generation |
+| [API](tests/api/) | Access control, service contracts, and error handling |
+| [Database](tests/db/) | Uniqueness constraints, cascading deletes, and transactions |
+| [E2E](tests/e2e/) | Database records after registration, review moderation, and payment via the API |
+| [UI](tests/ui/) | Sign-in, catalog filters, review submission, and ticket purchases in Chromium |
 
-## Архитектура проекта
+## Project structure
 
-```mermaid
-flowchart TB
-    subgraph Suites["Тестовые наборы (tests/)"]
-        UNIT["unit/ (13 тестов)\nМоки, валидаторы, маскировка"]
-        API["api/ (83 теста)\nAuth, Users, Movies, Genres, Reviews, Payments"]
-        DB["db/ (25 тестов)\nCRUD, UNIQUE, транзакции счетов"]
-        E2E["e2e/ (4 теста)\nКонсистентность API ↔ PostgreSQL"]
-        UI["ui/ (6 тестов)\nPlaywright POM (data-qa-id)"]
-    end
-
-    subgraph Core["Ядро фреймворка"]
-        CFG["config.py\nPydantic Settings (ENV=local|stage)"]
-        REQ["custom_requester/\nТаймауты, маскировка секретов, Allure steps"]
-        APIM["api/ + api_models/\nApiManager & Pydantic v2 контракты"]
-        DBM["db_requester/ + db_models/\nSQLAlchemy 2.0 DeclarativeBase & Domain Helpers"]
-        UIM["ui_models/\nBasePage, LoginPage, RegisterPage, MoviesPage"]
-        FIX["fixtures/\nРолевые сессии, авто-teardown, health-check"]
-    end
-
-    Suites --> FIX
-    API & E2E --> APIM --> REQ --> CFG
-    DB & E2E --> DBM --> CFG
-    UI --> UIM --> CFG
-```
-
-### Структура репозитория
+pytest fixtures set up test data and sessions. Service clients send HTTP requests, repositories handle PostgreSQL access, and page objects encapsulate browser interactions.
 
 ```text
 Cinescope/
-├── .github/workflows/ci.yml      # CI пайплайн: lint + unit + local Postgres DB + stage E2E
-├── api/                          # API-клиенты сервисов и фасад ApiManager
-├── api_models/                   # Pydantic v2 модели запросов и ответов
-├── custom_requester/             # Базовый HTTP-клиент (логирование, маскировка, Allure)
-├── db_models/                    # SQLAlchemy 2.0 ORM-модели (единый DeclarativeBase)
-├── db_requester/                 # Ленивый Engine и модульные DB-хелперы по доменам
-├── docker/init_db.sql            # DDL-схема БД Cinescope (8 таблиц, Enum, FK) и seed жанров
-├── entities/                     # Бизнес-сущность User (креды + изолированная HTTP-сессия)
-├── fixtures/                     # Модульные фикстуры pytest (auth, db, ui, доменные данные)
-├── resources/                    # Тестовые реквизиты карт и адаптеры учётных данных
-├── tests/
-│   ├── unit/                     # Модульные тесты самого фреймворка (без сети и БД)
-│   ├── api/                      # Контрактные, функциональные и RBAC API-тесты
-│   ├── db/                       # Интеграционные тесты слоя PostgreSQL
-│   ├── e2e/                      # Сквозные тесты консистентности API ↔ PostgreSQL
-│   ├── ui/                       # UI-тесты Cinescope на Playwright
-│   └── demoqa/                   # Отдельный изолированный учебный набор (-m demoqa)
-├── ui_models/                    # Page Object Model веб-интерфейса Cinescope
-├── utils/                        # Генераторы тестовых данных и работа с путями артефактов
-├── config.py                     # Централизованная конфигурация окружений
-├── conftest.py                   # Регистрация плагинов, --seed и авто-маркировка слоёв
-├── docker-compose.yml            # Локальный PostgreSQL 16 для автономного запуска DB-тестов
-├── Dockerfile                    # Контейнер на базе официального образа Playwright Python
-└── pyproject.toml                # Зависимости и настройки pytest / ruff
+├── api/                # HTTP client and service clients
+├── api_models/         # Request and response models
+├── db/                 # ORM models and repositories
+├── ui_models/          # Playwright page objects
+├── fixtures/           # Users, sessions, and test data
+├── tests/              # Tests grouped by suite
+├── utils/              # Data generators and reporting utilities
+├── config.py           # Environment settings
+└── conftest.py         # pytest fixtures, markers, and options
 ```
 
----
+## Quick start
 
-## Быстрый старт
-
-### 1. Установка окружения
+The unit tests run on Python 3.10 or later without Docker or access to external services.
 
 ```bash
 git clone https://github.com/SufferHuj/Cinescope.git
 cd Cinescope
-
 python -m venv .venv
-# Windows PowerShell:
-.\.venv\Scripts\Activate.ps1
-# Linux / macOS:
-source .venv/bin/activate
-
-pip install -r requirements.txt
-python -m playwright install chromium
 ```
 
-### 2. Режим А — Автономный запуск (без доступа к внешнему стенду)
-
-Для локальной проверки кода, unit-тестов и всех DB-тестов достаточно Docker:
+Activate the virtual environment with `source .venv/bin/activate` in Bash or Zsh, or `.\.venv\Scripts\Activate.ps1` in PowerShell. Then install the dependencies and run the tests.
 
 ```bash
-docker compose up -d db
-
-# Linux / macOS:
-ENV=local STAGE_HEALTHCHECK=false pytest -m "unit or db" -n auto -v
-
-# Windows PowerShell:
-$env:ENV="local"; $env:STAGE_HEALTHCHECK="false"; pytest -m "unit or db" -n auto -v
+python -m pip install -r requirements.txt
+python -m pytest tests/unit -v
 ```
 
-### 3. Режим Б — Полный запуск против Stage-стенда
+## Running tests
 
-Скопируйте [`.env.example`](.env.example) в `.env` и укажите учётные данные стенда (`SUPER_ADMIN_*` и `DB_MOVIES_*`):
+### Local database
+
+Create a `.env` file in the project root and add `ENV=local`. Docker Compose starts PostgreSQL on port `5433` and [creates the schema](docker/init_db.sql) on first startup.
 
 ```bash
-# Все тесты Cinescope (131 тест; учебный набор demoqa исключён по умолчанию)
-pytest -v
-
-# Быстрый кросс-уровневый Smoke-набор
-pytest -m smoke -v
-
-# Параллельный запуск API + API↔DB E2E в 4 потока (~40 сек)
-pytest -m "api or e2e" -n 4 -v
-
-# UI-тесты Cinescope (headless по умолчанию; с окном браузера — добавьте UI_HEADLESS=false)
-pytest -m ui -v
-
-# Повторить прогон с конкретным seed данных из лога
-pytest -m api --seed=482910
-
-# Отдельный запуск изолированного песочного набора demoqa.com
-pytest -m demoqa -v
+docker compose up -d --wait db
+python -m pytest tests/db -n auto -v
 ```
 
-### 4. Генерация Allure-отчёта и проверка качества кода
+The [`db` fixture](fixtures/db_fixtures.py) rolls back the transaction after each test. Data created through the API is cleaned up separately.
+
+### Staging environment
+
+The full suite requires access to the staging services and database. Set `ENV=stage` in `.env` and fill in `SUPER_ADMIN_*` and `DB_MOVIES_*` using [the example file](.env.example). For UI tests, install Chromium with `python -m playwright install chromium`.
 
 ```bash
-# Запуск с сохранением результатов Allure
-pytest -m "unit or api or e2e or ui" --alluredir=allure-results
+python -m pytest -v                                  # All Cinescope tests
+python -m pytest -m smoke -v                         # Smoke tests
+python -m pytest tests/api tests/e2e -n 4 -v         # API and E2E tests
+python -m pytest tests/ui --headed                   # UI tests in a visible browser
+```
+
+Run the separate DemoQA practice suite with `python -m pytest -m demoqa`.
+
+## CI and reports
+
+On every push to `vb1`, [GitHub Actions](.github/workflows/ci.yml) runs Ruff, mypy, unit tests, and local database tests. Scheduled runs and manual runs with `run_stage` enabled also include API, E2E, and UI tests. The [Allure report](https://sufferhuj.github.io/Cinescope/) updates after each full run.
+
+If staging is unavailable, pytest marks the affected tests as `SKIPPED`. An unexpected pass on a test marked `xfail(strict=True)` fails the run.
+
+When a UI test fails, the report includes a screenshot and a Playwright trace. The [HTTP client](api/client.py) does not mask sensitive data in these browser artifacts.
+
+<details>
+<summary>Local Allure report and code checks</summary>
+
+Install the Allure CLI to view the report. Use `--seed` to set the initial seed for the test data generators.
+
+```bash
+python -m pytest tests/unit --seed=42 --alluredir=allure-results
 allure serve allure-results
-
-# Линтинг и проверка форматирования
-ruff check .
-ruff format --check .
 ```
 
----
+```bash
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy .
+pre-commit run --all-files
+```
 
-## Матрица тестового покрытия
+</details>
 
-| Сервис / Слой | Покрытые эндпоинты и сценарии | Роли / Режимы | Позитив | Негатив / Границы | Кол-во |
-| --- | --- | --- | :---: | :---: | :---: |
-| **Auth API** | `POST /register`, `POST /login` | `GUEST`, `USER` | ✅ | `400`, `401`, `409` (дубликат email, mismatch и слабый пароль) | 8 |
-| **User API** | `GET /user`, `GET /user/{id}`, `POST /user`, `PATCH /user/{id}`, `DELETE /user/{id}` | `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `400`, `403`, `404` (`BUG-01`), пагинация | 11 |
-| **Movies API** | `GET /movies` (фильтры цен/локаций/жанров), `GET /movies/{id}`, `POST`, `PATCH`, `DELETE` | `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `403` RBAC по ролям, `404` | 14 |
-| **Genres API** | `GET /genres`, `GET /genres/{id}`, `POST /genres`, `DELETE /genres/{id}` | `GUEST`, `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `400` (`BUG-04`), `401`, `403` RBAC, `404` | 13 |
-| **Reviews API** | `GET`, `POST`, `PUT /movies/{id}/reviews`, `PATCH .../hide/{uid}`, `PATCH .../show/{uid}` | `GUEST`, `USER`, `SUPER_ADMIN` | ✅ | `400` (`BUG-02`, `BUG-03`), `401`, `404`, `409` | 15 |
-| **Payment API** | `POST /create`, `GET /user`, `GET /user/{id}`, `GET /find-all` | `GUEST`, `USER`, `ADMIN`, `SUPER_ADMIN` | ✅ | `400` (невалидная карта и пагинация), `401`, `403` (`BUG-05`), `404` | 22 |
-| **PostgreSQL DB** | CRUD, `UNIQUE`, фильтрация, каскады и транзакции (`users`, `movies`, `genres`, `reviews`, `payments`, `accounts`) | `local` Docker / `stage` DB | ✅ | `IntegrityError` дубликата email, нехватка баланса при переводе | 25 |
-| **E2E (API ↔ DB)** | Регистрация (хеш пароля в БД), жизненный цикл фильма, модерация отзыва, запись платежа | `API` + `PostgreSQL` | ✅ | Проверка отсутствия plain-пароля и синхронного удаления | 4 |
-| **Cinescope UI** | Регистрация (+ API verify/cleanup), логин, навигация форм, каталог и карточка фильма | Headless Chromium (`data-qa-id`) | ✅ | Неверный пароль сохраняет гостевую сессию | 6 |
-| **Framework Unit** | Маскировка секретов, `CustomRequester`, Pydantic-валидаторы, сложность паролей, health-check | Offline (`pytest-mock`) | ✅ | `ValidationError`, `UnexpectedStatusCodeError`, `ConnectionError` | 13 |
+<details>
+<summary>Updating dependencies</summary>
 
----
+Edit the dependencies in [pyproject.toml](pyproject.toml), then regenerate [requirements.txt](requirements.txt) with [uv](https://docs.astral.sh/uv/).
 
-## Найденные дефекты стенда (зафиксированы через `xfail(strict=True)`)
+```bash
+uv pip compile pyproject.toml --extra dev --universal --python-version 3.10 --no-annotate --output-file requirements.txt
+```
 
-Все обнаруженные на стенде расхождения с REST/бизнес-контрактом оформлены строгими тестами с `strict=True`: как только баг будет исправлен на бэкенде, тест перейдёт в `XPASS` и сигнализирует в CI о необходимости снять маркер.
+</details>
 
-| ID | Компонент | Ожидаемое поведение | Фактическое поведение на стенде | Автотест |
-| --- | --- | --- | --- | --- |
-| **BUG-01** | `User API` | `GET /user/{uuid}` несуществующего пользователя возвращает `404 Not Found` | Возвращает `200 OK` с пустым телом `{}` | `TestUserAPI::test_get_user_not_found` |
-| **BUG-02** | `Reviews API` | `POST /movies/{id}/reviews` отклоняет рейтинг вне диапазона `1..5` кодом `400 Bad Request` | Принимает `rating: 0` и `rating: 7` с кодом `201 Created` | `TestReviewsAPI::test_create_review_rating_out_of_range` |
-| **BUG-03** | `Reviews API` | `POST /movies/{id}/reviews` отклоняет пустой текст отзыва (`""`) кодом `400 Bad Request` | Сохраняет отзыв с пустым текстом (`201 Created`) | `TestReviewsAPI::test_create_review_empty_text` |
-| **BUG-04** | `Genres API` | `POST /genres` с `{"name": ""}` возвращает ошибку валидации `400 Bad Request` | Пустое имя не валидируется; возвращает `409 Conflict` из-за ранее созданной пустой записи в БД | `TestGenresAPI::test_create_genre_empty_name` |
-| **BUG-05** | `Payment API` | `GET /user` возвращает `200 OK` для всех авторизованных ролей (`USER`, `ADMIN`, `SUPER_ADMIN`) | Для `USER` и `SUPER_ADMIN` — `200 OK`, но для роли `ADMIN` возвращает `403 Forbidden` | `TestPaymentAPI::test_get_user_payments_success[admin]` |
+[MIT License](LICENSE)
 
 ---
 
-## Лицензия
+<a name="ru"></a>
 
-Проект распространяется под лицензией [MIT](LICENSE).
+[English](#cinescope) · **Русский**
+
+Автотесты онлайн-кинотеатра Cinescope проверяют REST API, записи в PostgreSQL и сценарии в браузере от регистрации до покупки билета.
+
+**Стек** — pytest, Requests, Pydantic, SQLAlchemy, PostgreSQL 16, Playwright, Docker.
+
+## Что проверяется
+
+| Набор | Основные проверки |
+| --- | --- |
+| [Unit](tests/unit/) | HTTP-клиент, маскировка секретов и генерация данных |
+| [API](tests/api/) | Права доступа, контракты сервисов и обработка ошибок |
+| [База данных](tests/db/) | Уникальность записей, каскадное удаление и транзакции |
+| [E2E](tests/e2e/) | Записи в БД после регистрации, модерации отзыва и оплаты через API |
+| [UI](tests/ui/) | Вход, фильтры каталога, публикация отзыва и покупка билета в Chromium |
+
+## Структура проекта
+
+Фикстуры pytest готовят данные и сессии. Клиенты сервисов выполняют HTTP-запросы, репозитории работают с PostgreSQL, а Page Objects описывают действия в браузере.
+
+```text
+Cinescope/
+├── api/                # HTTP-клиент и клиенты сервисов
+├── api_models/         # модели запросов и ответов
+├── db/                 # ORM-модели и репозитории
+├── ui_models/          # Page Objects для Playwright
+├── fixtures/           # пользователи, сессии и тестовые данные
+├── tests/              # тесты по уровням
+├── utils/              # генераторы данных и работа с отчётами
+├── config.py           # настройки окружений
+└── conftest.py         # фикстуры, маркеры и параметры pytest
+```
+
+## Быстрый старт
+
+Для модульных тестов достаточно Python 3.10 или новее. Docker и доступ к внешним сервисам не требуются.
+
+```bash
+git clone https://github.com/SufferHuj/Cinescope.git
+cd Cinescope
+python -m venv .venv
+```
+
+Активируйте окружение командой `source .venv/bin/activate` в Bash/Zsh или `.\.venv\Scripts\Activate.ps1` в PowerShell. Затем установите зависимости и запустите тесты.
+
+```bash
+python -m pip install -r requirements.txt
+python -m pytest tests/unit -v
+```
+
+## Запуск тестов
+
+### Локальная база данных
+
+Создайте в корне проекта файл `.env` со строкой `ENV=local`. Docker Compose запустит PostgreSQL на порту `5433` и при первом старте [создаст схему](docker/init_db.sql).
+
+```bash
+docker compose up -d --wait db
+python -m pytest tests/db -n auto -v
+```
+
+[Фикстура `db`](fixtures/db_fixtures.py) откатывает транзакцию после каждого теста. Данные, созданные через API, очищаются отдельно.
+
+### Тестовый стенд
+
+Для полного прогона нужен доступ к сервисам и базе стенда. В `.env` укажите `ENV=stage` и заполните `SUPER_ADMIN_*` и `DB_MOVIES_*` по [образцу](.env.example). Для UI-тестов установите Chromium командой `python -m playwright install chromium`.
+
+```bash
+python -m pytest -v                                  # все тесты Cinescope
+python -m pytest -m smoke -v                         # основные сценарии
+python -m pytest tests/api tests/e2e -n 4 -v         # API и E2E
+python -m pytest tests/ui --headed                   # UI с окном браузера
+```
+
+Учебный набор DemoQA запускается отдельно командой `python -m pytest -m demoqa`.
+
+## CI и отчёты
+
+При каждом push в `vb1` [GitHub Actions](.github/workflows/ci.yml) запускает Ruff, mypy, модульные тесты и проверки локальной БД. По расписанию или при ручном запуске с `run_stage` добавляются API, E2E и UI. [Отчёт Allure](https://sufferhuj.github.io/Cinescope/) обновляется после полного прогона.
+
+Если стенд недоступен, зависимые тесты получают статус `SKIPPED`. Неожиданный успех теста с `xfail(strict=True)` завершает прогон с ошибкой.
+
+При падении UI-теста в отчёт попадают скриншот и трассировка Playwright. Маскировка данных в [HTTP-клиенте](api/client.py) на эти файлы не распространяется.
+
+<details>
+<summary>Локальный отчёт Allure и проверки кода</summary>
+
+Для просмотра отчёта установите Allure CLI. Параметр `--seed` задаёт начальное значение для генераторов тестовых данных.
+
+```bash
+python -m pytest tests/unit --seed=42 --alluredir=allure-results
+allure serve allure-results
+```
+
+```bash
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy .
+pre-commit run --all-files
+```
+
+</details>
+
+<details>
+<summary>Обновление зависимостей</summary>
+
+Измените зависимости в [pyproject.toml](pyproject.toml) и пересоберите [requirements.txt](requirements.txt) с помощью [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv pip compile pyproject.toml --extra dev --universal --python-version 3.10 --no-annotate --output-file requirements.txt
+```
+
+</details>
+
+[Лицензия MIT](LICENSE)

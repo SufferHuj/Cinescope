@@ -14,5 +14,3 @@ def test_buttons(page: Page):
 
     page.get_by_role("button", name="Click Me", exact=True).click()
     expect(page.get_by_text("You have done a dynamic click")).to_be_visible()
-
-    page.screenshot(path="screenshots/test_buttons.png")
